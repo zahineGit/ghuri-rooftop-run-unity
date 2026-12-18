@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d64edbeae41d389468e7238e1ec25e42, type: 3}
+  m_Name: DifficultyProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Ghuri.DifficultyProfile
+  startSpeed: 9
+  maxSpeed: 22
+  speedRampDistance: 1500
+  tutorialDistance: 280
+  tier2Distance: 750
+  tier3Distance: 1700
+  gapFractionStart: 0.32
+  gapFractionEnd: 0.6
+  gapRampDistance: 2500
+  minGap: 1.6
+  gapChanceStart: 0.25
+  gapChanceEnd: 0.55
+  plankChance: 0.18
+  breatherChanceStart: 0.3
+  breatherChanceEnd: 0.08
+  kiteWindFirstDistance: 380
+  kiteWindChance: 0.12
+  sunsetDistance: 900
+  nightDistance: 2000

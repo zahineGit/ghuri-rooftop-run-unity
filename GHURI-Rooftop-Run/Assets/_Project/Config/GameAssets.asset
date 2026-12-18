@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f476fd96a82cbf548b400164842010fe, type: 3}
+  m_Name: GameAssets
+  m_EditorClassIdentifier: Assembly-CSharp::Ghuri.GameAssets
+  runner: {fileID: 11400000, guid: cd48d8b24187c374998ea3300fdbbb28, type: 2}
+  difficulty: {fileID: 11400000, guid: d8d561e5b7ed5df48a9eb11d5b2e4677, type: 2}
+  world: {fileID: 2100000, guid: e0bf9044b22103b43ac82aafcf2786bc, type: 2}
+  worldSway: {fileID: 2100000, guid: 1e58e80bb2b1162499ef90acea515e67, type: 2}
+  worldEmissive: {fileID: 2100000, guid: 45d5399f1aa32dc40844c8d6f8461b96, type: 2}
+  sky: {fileID: 2100000, guid: 056c28b1a65b45d429b2e10f3bbc3242, type: 2}
+  silhouette: {fileID: 2100000, guid: 95e7fc9c789a8094199b374949d48c29, type: 2}
+  fxSoft: {fileID: 2100000, guid: 6f651cd7d6f44574ebc6af08706f2e32, type: 2}
+  fxGlow: {fileID: 2100000, guid: 8f10bafe7be33604fb479a84964756b0, type: 2}
+  fxRibbon: {fileID: 2100000, guid: 816c48f1e5a757c4baddf5d45a342099, type: 2}
+  fxSolid: {fileID: 2100000, guid: 601e4cd087047914aaeeee98c75d1440, type: 2}
+  kidModel: {fileID: 919132149155446097, guid: 98b96ee4f1a4f68498e2f6e082970e51, type: 3}
+  kidController: {fileID: 9100000, guid: 0b99054f13e46a34c859838b3ff9765a, type: 2}
+  kidMaterial: {fileID: 2100000, guid: 2cb55aa6c288700449d95fed823536d2, type: 2}
+  tankModel: {fileID: 919132149155446097, guid: 6f0ffcb2d03690f4d8f70de179ea6bdc, type: 3}
+  dishModel: {fileID: 919132149155446097, guid: 1f828a7018da9a1499b390b00a64ca36, type: 3}
+  drumsModel: {fileID: 919132149155446097, guid: c5b2abd41765fcc4cb4c6f8816162985, type: 3}
+  crateModel: {fileID: 919132149155446097, guid: 38fdbcbdf4f2b3a4d8e1bd2e39fc6463, type: 3}
+  benchModel: {fileID: 919132149155446097, guid: be6983587cd75d24db955f2b013d9d19, type: 3}
+  bucketModel: {fileID: 919132149155446097, guid: 9ebe94f8d0ecb9f4aa1224d3e2dd4273, type: 3}
+  antennaModel: {fileID: 919132149155446097, guid: c22f5d3daed42e146bd4abff4c98a636, type: 3}
+  crateMat: {fileID: 2100000, guid: cad06aaae2ba23c4086602deddfc3cd3, type: 2}
+  benchMat: {fileID: 2100000, guid: 4f942de182ea9b042a196aad08041e8d, type: 2}
+  bucketMat: {fileID: 2100000, guid: 4a8a063ab19ee324db00a6c445f98783, type: 2}
+  antennaMat: {fileID: 2100000, guid: 61ee81255199b9b4c9669f23e4be5354, type: 2}
+  plantModel: {fileID: 919132149155446097, guid: fff7d21af65ff9b4f8c07606eb186934, type: 3}
+  stairModel: {fileID: 919132149155446097, guid: 9aa8c1f0b03f48d44a252b7add2b160b, type: 3}
+  tankMat: {fileID: 2100000, guid: 3260edcf510b9114f877b10efcae8aee, type: 2}
+  dishMat: {fileID: 2100000, guid: 98a55aaf048575f42ac515beceb05624, type: 2}
+  drumsMat: {fileID: 2100000, guid: e42f303c5c4c0c14d801d49b62961a58, type: 2}
+  plantMat: {fileID: 2100000, guid: c40cc6d36cd119f4dbd55b7e2fd94561, type: 2}
+  stairMat: {fileID: 2100000, guid: 2049a2a388d61fa4bbd5e792c8a4ca6f, type: 2}
+  roofMat: {fileID: 2100000, guid: aaafbb6d92e92df4aae48f7ecd03db84, type: 2}
+  plasterMat: {fileID: 2100000, guid: d0c0bed79dbf70f4ca82e47586a31d2b, type: 2}
+  woodMat: {fileID: 2100000, guid: df955af9de1f02d4ea50307270b97828, type: 2}
+  fabricMat: {fileID: 2100000, guid: 9183aafaf57fa0643804dea1c07a693d, type: 2}
+  facadeMats:
+  - {fileID: 2100000, guid: 471570581652bd346880e5668973b10a, type: 2}
+  - {fileID: 2100000, guid: 28e575c9fb31d084d98cdf3ce519ce7b, type: 2}
+  - {fileID: 2100000, guid: 5f22c29d9aaa08d49aa33f06bd3ae1b7, type: 2}
+  - {fileID: 2100000, guid: cc730aad79212b148a6aa79d9cb2304c, type: 2}
+  - {fileID: 2100000, guid: 3aed5e56902c6dd4e925c6a2d3ca788e, type: 2}
+  floorMats:
+  - {fileID: 2100000, guid: aaafbb6d92e92df4aae48f7ecd03db84, type: 2}
+  - {fileID: 2100000, guid: e737a5da9d8d43043a873a24344547be, type: 2}
+  - {fileID: 2100000, guid: 57348315e3d037641a00f1fbe5f4fae7, type: 2}
+  wallMats:
+  - {fileID: 2100000, guid: 6a549b1a2693e7f44bc864cc46fce079, type: 2}
+  - {fileID: 2100000, guid: d7f9abf612f13384aa34fb93c115c0eb, type: 2}
+  - {fileID: 2100000, guid: 690549d345d1d624a8b7d0e5656c8c5c, type: 2}
+  brickMat: {fileID: 2100000, guid: b88092bdf2540ed43b82ec42029b7fe1, type: 2}
+  capMat: {fileID: 2100000, guid: d0c0bed79dbf70f4ca82e47586a31d2b, type: 2}
+  metalMat: {fileID: 2100000, guid: 1a4c3fa3e6ff99e4386072ff060b9abf, type: 2}
+  decalMat: {fileID: 2100000, guid: a91dbe57c407410458572e71724c628a, type: 2}
+  grimeMat: {fileID: 2100000, guid: 9c36d50d0efcc2740b39e45af803587a, type: 2}
+  backdropMat: {fileID: 2100000, guid: 2467d1f6522462f46afbf5b24710c633, type: 2}
+  backdrops:
+  - {fileID: 2800000, guid: 6f0d261c8737f284e8c64e04b4f3a142, type: 3}
+  - {fileID: 2800000, guid: 2b0db94ce64753c40839abd293a7f2f6, type: 3}
+  - {fileID: 2800000, guid: d73bdbbe6075b8f42bf0500b90547e35, type: 3}
+  logo: {fileID: 21300000, guid: c7acae1c1430ea941a9b313a2840b260, type: 3}
+  font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}

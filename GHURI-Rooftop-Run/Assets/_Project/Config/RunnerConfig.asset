@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4aaa1c49bb1c140438f3d5b0b44fe20d, type: 3}
+  m_Name: RunnerConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Ghuri.RunnerConfig
+  laneWidth: 2.2
+  laneChangeTime: 0.18
+  jumpHeight: 1.4
+  jumpTime: 0.6
+  coyoteTime: 0.1
+  inputBuffer: 0.15
+  fastFallSpeed: 20
+  slideTime: 0.7
+  kiteWindDuration: 6
+  glideHeight: 3.2
+  standHeight: 1.55
+  slideHeight: 0.75
+  bodyHalfWidth: 0.32
+  bodyHalfDepth: 0.25
+  tokenValue: 10
+  nearMissBonus: 50

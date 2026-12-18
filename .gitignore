@@ -1,0 +1,28 @@
+# --- generated / local only
+/builds/
+/logs/
+/ghuri-rooftop-run-site/
+/GHURI-Rooftop-Run/[Ll]ibrary/
+/GHURI-Rooftop-Run/[Tt]emp/
+/GHURI-Rooftop-Run/[Oo]bj/
+/GHURI-Rooftop-Run/[Ll]ogs/
+/GHURI-Rooftop-Run/[Uu]ser[Ss]ettings/
+/GHURI-Rooftop-Run/[Bb]uild/
+/GHURI-Rooftop-Run/*.csproj
+/GHURI-Rooftop-Run/*.sln
+/GHURI-Rooftop-Run/*.slnx
+/GHURI-Rooftop-Run/.vs/
+/GHURI-Rooftop-Run/.vscode/
+*.pidb.meta
+*.pdb.meta
+*.tmp.png
+
+# --- third-party files that may not be redistributed
+# Mixamo: the rigged kid and its animations (Mixamo's terms forbid sharing the raw files).
+# See README > "Restoring the kid" to recreate them.
+/art/mixamo/
+/GHURI-Rooftop-Run/Assets/_Project/Art/Kid/*.fbx
+/GHURI-Rooftop-Run/Assets/_Project/Art/Kid/*.fbx.meta
+
+# --- raw downloads already imported into the project
+/art/tripo/

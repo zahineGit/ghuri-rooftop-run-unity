@@ -1,0 +1,59 @@
+namespace Ghuri
+{
+    public enum Lang { English, Bangla }
+
+    /// <summary>
+    /// Every UI string, in English and Bangla columns. The UI shows English for now: Unity's built-in
+    /// text cannot shape Bangla conjuncts correctly, so the Bangla logo is an image. Switching
+    /// Current to Lang.Bangla needs a Bangla-capable font and a shaping text renderer (see README, "Next").
+    /// </summary>
+    public static class Strings
+    {
+        public static Lang Current = Lang.English;
+
+        static readonly string[,] Table =
+        {
+            // key               English                         Bangla
+            { "tap_to_run",      "TAP TO RUN",                   "দৌড়াতে ট্যাপ করো" },
+            { "best",            "BEST",                         "সেরা" },
+            { "score",           "SCORE",                        "স্কোর" },
+            { "distance",        "DISTANCE",                     "দূরত্ব" },
+            { "kites",           "KITES",                        "ঘুড়ি" },
+            { "paused",          "PAUSED",                       "বিরতি" },
+            { "resume",          "RESUME",                       "চালিয়ে যাও" },
+            { "restart",         "RESTART",                      "আবার শুরু" },
+            { "run_again",       "RUN AGAIN",                    "আবার দৌড়াও" },
+            { "menu",            "MENU",                         "মেনু" },
+            { "sound_on",        "SOUND ON",                     "শব্দ চালু" },
+            { "sound_off",       "SOUND OFF",                    "শব্দ বন্ধ" },
+            { "quality_high",    "QUALITY: HIGH",                "মান: উঁচু" },
+            { "quality_low",     "QUALITY: LOW",                 "মান: নিচু" },
+            { "quality_auto",    "QUALITY: AUTO",                "মান: অটো" },
+            { "shake_on",        "SHAKE ON",                     "কাঁপুনি চালু" },
+            { "shake_off",       "SHAKE OFF",                    "কাঁপুনি বন্ধ" },
+            { "new_best",        "NEW BEST!",                    "নতুন রেকর্ড!" },
+            { "near_miss",       "CLOSE ONE! +50",               "অল্পের জন্য! +৫০" },
+            { "hint_lane",       "SWIPE LEFT / RIGHT",           "বামে / ডানে সোয়াইপ" },
+            { "hint_jump",       "SWIPE UP TO JUMP",             "লাফাতে উপরে সোয়াইপ" },
+            { "hint_slide",      "SWIPE DOWN TO SLIDE",          "পিছলাতে নিচে সোয়াইপ" },
+            { "hint_glide",      "JUMP AND HOLD TO GLIDE",       "লাফিয়ে ধরে রাখো" },
+            { "hint_lane_kb",    "A / D  OR  ARROWS",            "A / D বা তীর" },
+            { "hint_jump_kb",    "W / SPACE TO JUMP",            "লাফাতে W / স্পেস" },
+            { "hint_slide_kb",   "S / DOWN TO SLIDE",            "পিছলাতে S / নিচে" },
+            { "hint_glide_kb",   "HOLD SPACE TO GLIDE",          "স্পেস ধরে রাখো" },
+            { "hint_climb",      "JUMP TO CLIMB UP",             "লাফিয়ে উপরে ওঠো" },
+            { "hint_wallrun",    "TO THE WALL, THEN JUMP",       "দেয়ালের দিকে যাও, তারপর লাফ" },
+            { "kite_wind",       "KITE WIND!",                   "ঘুড়ির হাওয়া!" },
+            { "subtitle",        "ROOFTOP RUN",                  "ছাদের দৌড়" },
+            { "chase",           "CHASE YOUR KITE ACROSS OLD DHAKA", "পুরান ঢাকার ছাদে ঘুড়ির পেছনে ছোটো" },
+        };
+
+        public static string Get(string key)
+        {
+            int col = Current == Lang.English ? 1 : 2;
+            for (int i = 0; i < Table.GetLength(0); i++)
+                if (Table[i, 0] == key) return Table[i, col];
+            return key;
+        }
+    }
+}
