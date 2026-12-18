@@ -5,11 +5,11 @@ using UnityEngine;
 namespace Ghuri.EditorTools
 {
     /// <summary>
-    /// Test tool: play the game in the Editor without anyone at the keyboard.
-    /// Launch the Editor with
+    /// Unattended play test in the Editor. Launch Unity with
     ///   -executeMethod Ghuri.EditorTools.GhuriEditorTest.Run -ghedtest &lt;folder&gt; -ghcapture &lt;folder&gt; [-ghparkour]
-    /// It opens the Main scene, enters Play mode (the game's capture autopilot starts a run and takes screenshots),
-    /// counts every warning, error and exception, leaves Play mode after 40 s and writes report.txt to the folder.
+    /// It opens the Main scene and enters Play mode, where the game's capture autopilot starts a run and
+    /// takes screenshots. Every warning, error and exception goes into report.txt in the -ghedtest folder,
+    /// and Play mode is stopped after 40 s.
     /// </summary>
     [InitializeOnLoad]
     public static class GhuriEditorTest
@@ -17,6 +17,8 @@ namespace Ghuri.EditorTools
         const string KeyDir = "ghedtest.dir", KeyStart = "ghedtest.start", KeyBg = "ghedtest.bg";
         const float PlaySeconds = 40f;
 
+        // Entering Play mode reloads the domain and drops our hooks. SessionState survives that,
+        // so if a test is in progress, hook back in.
         static GhuriEditorTest()
         {
             if (string.IsNullOrEmpty(SessionState.GetString(KeyDir, ""))) return;
@@ -38,7 +40,7 @@ namespace Ghuri.EditorTools
             File.WriteAllText(Path.Combine(dir, "report.txt"), $"[test] started {System.DateTime.Now:HH:mm:ss}\n");
             SessionState.SetString(KeyDir, dir);
             SessionState.SetFloat(KeyStart, -1f);
-            // the game must keep running while the Editor window is in the background
+            // nobody is watching, so the Editor will be in the background; keep the game ticking anyway
             SessionState.SetBool(KeyBg, PlayerSettings.runInBackground);
             PlayerSettings.runInBackground = true;
             UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/_Project/Scenes/Main.unity");

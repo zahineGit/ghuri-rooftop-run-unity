@@ -5,9 +5,9 @@ using UnityEngine.Rendering.Universal;
 namespace Ghuri
 {
     /// <summary>
-    /// The sunset look: one directional sun that casts real shadows, and a global post-processing volume
-    /// (bloom on the sun and the glowing kites, warm saturated grade, soft vignette). The quality toggle and
-    /// the PerfGovernor can switch shadows and post-processing off on weak devices.
+    /// The sunset look. One shadow-casting directional sun plus a global volume with bloom for the sun
+    /// and glowing kites, a warm saturated grade and a soft vignette. The quality toggle and the
+    /// PerfGovernor can turn shadows and post-processing off on weak devices.
     /// </summary>
     public class PostFx
     {

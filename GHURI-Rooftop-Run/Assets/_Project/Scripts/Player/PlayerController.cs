@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Lanes, jump / slide / glide, rooftop ground, collisions and pickups. No physics engine:
-    /// the track is a set of lanes and boxes, so simple overlap tests are exact and cheap.
+    /// Runner movement: lanes, jump, slide, glide, parkour, collisions and pickups. There's no physics
+    /// engine involved. The track is just lanes and boxes, so plain overlap tests are exact and cheap.
     /// </summary>
     public class PlayerController
     {
@@ -20,7 +20,6 @@ namespace Ghuri
         readonly InputRouter _input;
         public readonly KidRig Rig;
 
-        // state
         public Vector3 Position;
         public float Speed;
         public bool Grounded { get; private set; }
@@ -29,7 +28,7 @@ namespace Ghuri
         public bool Dead { get; private set; }
         public float KiteWindTime { get; private set; }
         public bool KiteWindActive => KiteWindTime > 0f;
-        /// <summary>Test switch only: start Kite Wind now.</summary>
+        /// <summary>Test switch: start Kite Wind straight away.</summary>
         public void TestKiteWind() { KiteWindTime = _cfg.kiteWindDuration; KiteWindStarted?.Invoke(); }
         public int Lane => _lane;
         public float LateralVelocity { get; private set; }
@@ -43,7 +42,7 @@ namespace Ghuri
         // parkour tuning
         const float ClimbReach = 1.9f;      // highest ledge (above the feet) the kid can pull up onto from a jump
         const float StepClimb = 0.9f;       // ledges this low are climbed even without jumping
-        const float StepUp = 0.6f;          // ledges this low are stepped onto (no climb animation)
+        const float StepUp = 0.6f;          // ledges this low are just stepped onto, no climb animation
         const float StrideTime = 0.24f;     // a gap the kid crosses in this long is strided over without a jump
         const float StrideHop = 3.4f;       // upward speed of that stride
         const float LedgeGrace = 0.14f;     // a jump this late after reaching a ledge still climbs it
@@ -54,11 +53,11 @@ namespace Ghuri
         const float WallFootGap = 0.04f;    // how far the sole nearest the wall stays off the wall face
         float _wallOffset;                  // sideways shift of the body that keeps the nearest foot on the wall face
         float _wallFromY;
-        // which side the wall is on in the Mixamo wall-run clip (-1 left, 1 right); the other side plays it mirrored
-        const int WallRunClipSide = 1;   // seen from behind, the clip leans its feet to the right
-        /// <summary>Test autopilot for screenshots (-ghcapture): dodges, jumps and slides, never crashes.</summary>
+        // Side the wall is on in the Mixamo wall-run clip (-1 left, 1 right). Walls on the other side play it mirrored.
+        const int WallRunClipSide = 1;   // seen from behind, the clip's feet lean right
+        /// <summary>Test autopilot for -ghcapture screenshots. Dodges, jumps and slides, and never crashes.</summary>
         public bool Autopilot;
-        /// <summary>First run only: last-moment saves left (auto vault, slide or sidestep), while AssistActive.</summary>
+        /// <summary>Last-second saves left on the first run (auto vault, slide or sidestep). Only used while AssistActive.</summary>
         public int Assists;
         public bool AssistActive;
         public event System.Action Assisted;
@@ -129,7 +128,7 @@ namespace Ghuri
             HandleCommands();
             Assist();
 
-            // lateral (eased lane change)
+            // smoothstep between lanes
             float prevX = Position.x;
             if (_laneT < 1f)
             {
@@ -140,13 +139,12 @@ namespace Ghuri
             else Position.x = _track.LaneX(_lane);
             LateralVelocity = dt > 0 ? (Position.x - prevX) / dt : 0;
 
-            // forward
+            // a stumble or a pull-up costs some forward speed
             float prevZ = Position.z;
             _prevZ = prevZ;
             float speed = Speed * (_stumbleTimer > 0 ? 0.8f : 1f) * (_climbing ? 0.6f : 1f);
             Position.z += speed * dt;
 
-            // vertical
             TickVertical(dt);
             if (Dead) return;
 
@@ -156,7 +154,7 @@ namespace Ghuri
             if (KiteWindTime > 0f)
             {
                 KiteWindTime -= dt;
-                // never drop the player into a gap when the wind runs out mid-glide
+                // don't let the wind run out mid-glide over a gap, that would be a cheap death
                 if (KiteWindTime <= 0f && !Grounded && !_track.AnyGroundAt(Position.z + speed * 0.4f))
                     KiteWindTime = 0.05f;
             }
@@ -165,7 +163,6 @@ namespace Ghuri
             if (Dead) return;
             CheckTokens();
 
-            // footsteps
             if (Grounded && !Sliding)
             {
                 _stepPhase += dt * speed * 0.3f;
@@ -193,7 +190,7 @@ namespace Ghuri
                 case GameCommand.Jump:
                     if (Grounded && !_vaulting && FindParapet(Speed * VaultLook, out var wall))
                     {
-                        // a jump in front of a low wall becomes a vault: run on to the take-off spot, then go over
+                        // jumping in front of a low wall turns into a vault. Keep running to the take-off spot, then go over.
                         _input.Pop(buf);
                         _vaultWall = wall;
                         _vaultPending = true;
@@ -209,9 +206,9 @@ namespace Ghuri
                     }
                     else if (KiteWindActive)
                     {
-                        _input.Pop(buf); // holding in the air glides; the swipe itself is consumed
+                        _input.Pop(buf); // with Kite Wind, holding is what glides, so the swipe is just eaten
                     }
-                    // otherwise stays buffered until landing (or expires)
+                    // anything else stays buffered until we land, or until it expires
                     break;
                 case GameCommand.Slide:
                     _input.Pop(buf);
@@ -231,8 +228,8 @@ namespace Ghuri
         }
 
         /// <summary>
-        /// The first run's safety net: when an obstacle is about to hit and the player has not reacted, do the
-        /// answer for them (vault the wall, slide under the laundry, step into a free lane), a few times only.
+        /// Safety net for the very first run. If an obstacle is about to hit and the player hasn't reacted,
+        /// make the right move for them (vault, slide under laundry, sidestep), but only a few times.
         /// </summary>
         void Assist()
         {
@@ -252,7 +249,7 @@ namespace Ghuri
                     foreach (int l in new[] { _lane - 1, _lane + 1 })
                         if (l >= 0 && l <= 2 && LaneClear(l, Position.z, o.z1 + 2f)) { free = l; break; }
                     if (free >= 0) ChangeLane(free - _lane);
-                    else if (o.type == ObstacleType.Dish && d < Speed * 0.2f) DoJump();   // no free lane: dishes can be jumped
+                    else if (o.type == ObstacleType.Dish && d < Speed * 0.2f) DoJump();   // boxed in, but a dish is low enough to jump
                     else continue;
                 }
                 else continue;
@@ -304,7 +301,7 @@ namespace Ghuri
             SlideStarted?.Invoke();
         }
 
-        /// <summary>The nearest low wall ahead in this lane, within range.</summary>
+        /// <summary>Finds the nearest low wall ahead in the current lane, within range.</summary>
         bool FindParapet(float range, out Obstacle wall)
         {
             wall = null;
@@ -321,8 +318,8 @@ namespace Ghuri
         }
 
         /// <summary>
-        /// Speed vault: an eased hop whose apex is over the wall, with the clip timed so the hand plant
-        /// lands on the wall top. The kid clears the wall by a few centimetres instead of a full jump height.
+        /// Speed vault. A low hop that peaks over the wall, with the clip retimed so the hand plant lands on
+        /// the wall top. The kid clears it by a few centimetres rather than a full jump height, which reads far better.
         /// </summary>
         void StartVault(Obstacle o)
         {
@@ -333,7 +330,7 @@ namespace Ghuri
             float land = _track.GroundAt(GroundLane(), zc + half);
             _vaultLand = float.IsNegativeInfinity(land) ? Position.y : Mathf.Min(land, Position.y + 0.3f);
             _vaultDur = 2f * half / Mathf.Max(1f, Speed);
-            // clearance over the whole wall, body depth included
+            // pick the peak so the feet clear the whole wall top, body depth included
             float e = ((o.z1 - o.z0) * 0.5f + hd) / (2f * half);
             float fe = Mathf.Clamp(0.5f - e, 0.05f, 0.5f);
             float baseAtEdge = Mathf.Lerp(_vaultFrom, _vaultLand, fe);
@@ -343,7 +340,7 @@ namespace Ghuri
             _vaultPending = false;
             Grounded = false;
             _slideTimer = 0f;
-            // the clip plays from its take-off to its landing over exactly the vault, then cuts straight back to the run
+            // stretch the clip's take-off-to-landing section over exactly the vault, then cut straight back to the run
             Rig.VaultSpeed = Mathf.Clamp((KidRig.VaultClipLand - KidRig.VaultClipStart) / _vaultDur, 0.8f, 1.6f);
             Rig.PlayOneShot(AnimState.Vault, _vaultDur);
             _squashVel += 4f;
@@ -366,7 +363,7 @@ namespace Ghuri
 
         int GroundLane()
         {
-            // the lane under the body's centre
+            // whichever lane the body's centre is over, which matters mid lane change
             return Mathf.Clamp(Mathf.RoundToInt(Position.x / _cfg.laneWidth) + 1, 0, 2);
         }
 
@@ -428,7 +425,7 @@ namespace Ghuri
                 }
             }
 
-            // parkour climb: pull up onto the ledge on an eased curve (a quick rise, then a settle)
+            // pull-up onto the ledge, ease-out so it rises quickly and settles at the top
             if (_climbing)
             {
                 _climbT = Mathf.Min(1f, _climbT + dt / _climbDur);
@@ -449,12 +446,12 @@ namespace Ghuri
             {
                 if (!hasGround || ground < Position.y - 0.6f)
                 {
-                    // ran off an edge (or a big step down)
+                    // ran off an edge or down a big step; coyote time only applies to real edges
                     Grounded = false;
                     _coyote = hasGround ? 0f : _cfg.coyoteTime;
                     _vy = 0f;
                     _airPeak = Position.y;
-                    // a narrow gap with the far side level or lower: the kid just strides over it
+                    // narrow gaps onto a roof that's level or lower get strided over without needing a jump
                     if (!hasGround)
                     {
                         float far = _track.GroundAt(lane, Position.z + Speed * StrideTime);
@@ -468,8 +465,8 @@ namespace Ghuri
                 }
                 else if (ground > Position.y + 0.35f)
                 {
-                    // a knee-high ledge is climbed in stride; anything taller needs a jump first, but a jump
-                    // a split second late still counts: the kid braces against the wall for LedgeGrace
+                    // Knee-high ledges are climbed in stride. Taller ones need a jump, but we forgive a jump
+                    // that's a split second late by holding the kid against the wall for LedgeGrace.
                     float rise = ground - Position.y;
                     if (rise <= StepClimb) StartClimb(ground);
                     else if (rise <= ClimbReach)
@@ -490,7 +487,7 @@ namespace Ghuri
                     Position.y = Mathf.MoveTowards(Position.y, ground, dt * 12f);
                     _lastGround = ground;
                     _brace = 0f;
-                    // a buffered jump fires the moment we are on the ground
+                    // a jump pressed slightly early fires the moment we touch down
                     if (_input.Peek(_cfg.inputBuffer) == GameCommand.Jump) { _input.Pop(_cfg.inputBuffer); DoJump(); }
                     return;
                 }
@@ -498,7 +495,7 @@ namespace Ghuri
 
             if (_coyote > 0f) _coyote -= dt;
 
-            // wall run: over a gap, in the lane next to a wall, the kid runs along the wall instead of falling
+            // over a gap in an outer lane beside a wall, run along the wall instead of falling
             float wallH, wz0, wz1;
             if (!hasGround && _track.WallRunAt(lane, Position.z, out wallH, out wz0, out wz1) && Position.y > wallH - 0.7f && _vy > -6f)
             {
@@ -508,13 +505,13 @@ namespace Ghuri
                     _wallSide = lane == 0 ? -1 : 1;
                     _wallFromY = Position.y;
                     Gliding = false;
-                    // the wall part of the clip plays once across the whole run: no run-up steps, no loop restart
+                    // retime the wall section of the clip to play once across the whole wall, so no run-up steps or loop pop
                     float wallTime = Mathf.Max(0.25f, (wz1 - Position.z) / Mathf.Max(1f, Speed));
                     Rig.WallRunSpeed = Mathf.Clamp((KidRig.WallRunClipEnd - KidRig.WallRunClipStart) / wallTime, 0.6f, 1.6f);
                     WallRunStarted?.Invoke();
                 }
-                // a set path along the wall face: settle to running height (whatever speed the kid came in with),
-                // a gentle rise and fall over the gap, then a kick-off at the far end
+                // Scripted path along the wall. Settle to running height whatever the entry speed was,
+                // add a gentle arc over the gap, and kick off at the far end.
                 float f = Mathf.Clamp01((Position.z - wz0) / Mathf.Max(1f, wz1 - wz0));
                 float settle = Mathf.Clamp01(f * 4f);
                 settle = settle * settle * (3f - 2f * settle);
@@ -527,10 +524,10 @@ namespace Ghuri
             }
             if (WallRunning)
             {
-                // the end of the wall (or steering away from it): kick off into a little hop
+                // wall ended or the player steered off it, so kick off into a little hop
                 WallRunning = false;
                 _vy = Mathf.Max(_vy, WallKick);
-                _airPeak = Position.y;   // the drop is measured from the kick-off, so an ordinary exit lands on its feet
+                _airPeak = Position.y;   // measure the drop from the kick-off so a normal exit doesn't trigger a roll
                 _squashVel += 5f;
                 Jumped?.Invoke();
             }
@@ -555,7 +552,7 @@ namespace Ghuri
                 if (Position.y <= ground && prevY >= ground - 0.3f && _vy <= 0f)
                 {
                     float impact = -_vy;
-                    // a drop well beyond a normal jump: tuck and roll out of it
+                    // dropped well beyond a normal jump height, so tuck and roll out of it
                     if (_airPeak - ground > _cfg.jumpHeight + 0.6f && _slideTimer <= 0f && !Gliding)
                     {
                         Rig.PlayOneShot(AnimState.Roll, 0.55f);
@@ -575,7 +572,7 @@ namespace Ghuri
                 }
                 else if (Position.y < ground - 0.3f && prevY < ground - 0.3f && !Grounded)
                 {
-                    // hit the face of a higher roof in the air: grab the ledge if it is within reach
+                    // flew into the side of a taller roof; grab the ledge if it's within reach
                     if (ground - Position.y <= ClimbReach) StartClimb(ground);
                     else Crash("wall");
                 }
@@ -598,7 +595,7 @@ namespace Ghuri
                 var o = list[i];
                 if (o.hit) continue;
 
-                // near miss / passed bookkeeping
+                // once an obstacle is behind us, check whether it was a near miss
                 if (!o.passed && o.z1 < pz0)
                 {
                     o.passed = true;
@@ -607,7 +604,7 @@ namespace Ghuri
                 }
                 if (o.z1 < pz0 || o.z0 > pz1) continue;
 
-                // lateral overlap
+                // lane -1 means it spans the full roof width
                 bool overlapX;
                 if (o.lane < 0) overlapX = true;
                 else
@@ -618,14 +615,14 @@ namespace Ghuri
                 }
                 if (!overlapX) continue;
 
-                // vertical overlap
+                // jumped over it or slid under it
                 if (feet >= o.top - 0.02f || head <= o.bottom) continue;
 
                 o.hit = true;
                 bool frontal = prevZ + hd <= o.z0 + 0.05f || o.type == ObstacleType.Laundry || o.type == ObstacleType.Parapet;
                 if (!frontal && _laneT < 1f)
                 {
-                    // clipped the side during a lane change: bounce back and stumble
+                    // only clipped the side mid lane change, so be forgiving and bounce back with a stumble
                     Stumble();
                     return;
                 }
@@ -641,7 +638,7 @@ namespace Ghuri
             {
                 case ObstacleType.Tank:
                 case ObstacleType.Dish:
-                    // dodged into the next lane at the last moment
+                    // dodged out of its lane at the last moment, or skimmed just over the top
                     return Mathf.Abs(_fromLane - o.lane) == 0 && Time.time - _lastLaneChangeTime < 0.45f
                         || (feet > o.top && feet - o.top < 0.3f);
                 case ObstacleType.Parapet:
@@ -682,7 +679,7 @@ namespace Ghuri
         void Stumble()
         {
             _stumbleTimer = 0.45f;
-            // bounce back to the lane we came from
+            // send the kid back to the lane they came from
             int back = _fromLane;
             _fromLane = _lane;
             _lane = back;
@@ -748,17 +745,17 @@ namespace Ghuri
             Rig.SetState(s);
             Rig.Tick(dt, speed);
 
-            // squash and stretch spring
+            // damped spring for squash and stretch; jumps and landings just kick its velocity
             _squashVel += (-_squash * 160f - _squashVel * 14f) * dt;
             _squash += _squashVel * dt;
             float sq = Mathf.Clamp(_squash * 0.04f, -0.1f, 0.1f);
             Rig.Root.localScale = new Vector3(1f - sq * 0.5f, 1f + sq, 1f - sq * 0.5f);
-            // lean into lane changes; on a wall run, shift to the wall and tilt the feet onto it
+            // blend the wall-run lean in and out rather than snapping
             _wallLean = Mathf.MoveTowards(_wallLean, WallRunning ? 1f : 0f, dt * 7f);
             float wl = _wallLean * _wallLean * (3f - 2f * _wallLean);
-            // wall run: lean the head away from the wall and slide the body over until the foot nearest the wall
-            // touches the wall face. The feet move with the clip, so the shift follows them every frame (measured
-            // on the posed bones) instead of being a fixed guess.
+            // On a wall run, slide the body sideways until the foot nearest the wall touches the wall face.
+            // The feet move with the clip, so this is measured on the posed bones every frame rather than
+            // using a fixed offset that would only be right for one frame of the animation.
             if (WallRunning && Rig.FootL != null)
             {
                 float fl = Kit.RunWallFace - _wallSide * Rig.FootL.position.x;
@@ -768,7 +765,8 @@ namespace Ghuri
             }
             else _wallOffset = Mathf.MoveTowards(_wallOffset, 0f, dt * 5f);
             Rig.Body.localPosition = new Vector3(_wallSide * _wallOffset, 0, 0);
-            // a pull-up tips the body forward over the ledge, then straightens as the feet come up
+            // pull-ups tip the body forward over the ledge, then straighten as the feet come up.
+            // Yaw and roll lean into lane changes, plus the head tilt away from the wall.
             float climbPitch = _climbing && _climbDur > 0.2f ? 28f * Mathf.Sin(Mathf.PI * _climbT) : 0f;
             Rig.Body.localRotation = Quaternion.Euler(climbPitch, LateralVelocity * 1.2f + _wallSide * 4f * wl, -LateralVelocity * 1.8f + _wallSide * WallRunTilt * wl);
         }

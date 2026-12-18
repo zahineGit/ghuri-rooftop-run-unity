@@ -3,13 +3,13 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// All sound in GHURI is synthesised at boot: no audio files to download or license.
-    /// Music is an original loop: a plucked-string melody over a drone and hand-drum pattern.
+    /// Every sound in the game is synthesised at boot, so there are no audio files to download or license.
+    /// The music is an original loop, a plucked-string melody over a drone and a hand-drum pattern.
     /// </summary>
     public static class SynthClips
     {
         public const int Rate = 22050;
-        static System.Random _rng = new System.Random(7);
+        static System.Random _rng = new System.Random(7);   // fixed seed so the sounds come out the same every launch
 
         static float Noise() => (float)(_rng.NextDouble() * 2.0 - 1.0);
 
@@ -63,6 +63,7 @@ namespace Ghuri
             return Make("step", d);
         }
 
+        // filtered noise whose cutoff sweeps from one value to the other; reused for slide, whoosh and lane change
         public static AudioClip Swish(float seconds, float from, float to, string name)
         {
             var d = Buf(seconds);
@@ -144,7 +145,7 @@ namespace Ghuri
             return Make("pigeons", d);
         }
 
-        /// <summary>Seamless looping wind/city bed.</summary>
+        /// <summary>Four-second wind and city bed that loops without a click.</summary>
         public static AudioClip WindLoop()
         {
             var d = Buf(4f);
@@ -157,7 +158,7 @@ namespace Ghuri
                 float swell = 0.6f + 0.4f * Mathf.Sin(u * Mathf.PI * 2f * 2f);
                 d[i] = lp2 * 3f * swell;
             }
-            // crossfade the ends so the loop has no click
+            // fold the last quarter second over the start and trim it off, so the loop point is smooth
             int fade = Rate / 4;
             for (int i = 0; i < fade; i++)
             {
@@ -171,7 +172,7 @@ namespace Ghuri
 
         // ---------------------------------------------------------------- music
 
-        /// <summary>Original 8-bar loop, 104 bpm, in a pentatonic mode (Sa Re Ga Pa Dha).</summary>
+        /// <summary>Original 8-bar loop at 104 bpm, in a pentatonic mode (Sa Re Ga Pa Dha).</summary>
         public static AudioClip Music()
         {
             const float bpm = 104f;
@@ -182,7 +183,7 @@ namespace Ghuri
 
             // scale degrees in semitones above the tonic (D)
             int[] scale = { 0, 2, 4, 7, 9, 12, 14, 16, 19 };
-            // melody, one entry per eighth note (-1 = rest), 64 steps
+            // melody as scale indices, one per eighth note, -1 for a rest
             int[] mel =
             {
                 4, -1, 3, 2, 3, -1, 4, 5,   6, -1, 5, 4, 3, -1, -1, -1,
@@ -197,11 +198,11 @@ namespace Ghuri
                 if (mel[n] < 0) continue;
                 float f = tonic * Mathf.Pow(2f, scale[mel[n]] / 12f);
                 Pluck(d, n * step, f, 0.9f, 0.32f);
-                // light grace note an octave down on bar starts
+                // soft octave-down doubling on the first note of every two bars
                 if (n % 16 == 0) Pluck(d, n * step, f * 0.5f, 1.2f, 0.18f);
             }
 
-            // drone: tonic + fifth, slow shimmer
+            // tanpura-ish drone on D3, A3 and a slightly detuned D4, with a slow wobble for shimmer
             for (int i = 0; i < d.Length; i++)
             {
                 float t = i / (float)Rate;
@@ -211,7 +212,7 @@ namespace Ghuri
                 d[i] += dr * 0.07f * (0.85f + 0.15f * Mathf.Sin(t * 2f * Mathf.PI / beat * 0.25f));
             }
 
-            // hand drums: low "dha" and high "na" (an 8-step pattern per bar)
+            // hand drums, 2 is the low "dha" and 1 the high "na", one 8-step pattern per bar
             int[] pat = { 2, 0, 1, 1, 2, 0, 1, 0 };
             for (int b = 0; b < bars * 8; b++)
             {
@@ -222,7 +223,7 @@ namespace Ghuri
                 if (b % 2 == 1) Shaker(d, t0, 0.05f);
             }
 
-            // soft-clip and normalise
+            // normalise, then a gentle soft clip so stacked plucks and drums don't distort
             float peak = 0.001f;
             for (int i = 0; i < d.Length; i++) peak = Mathf.Max(peak, Mathf.Abs(d[i]));
             float g = 0.8f / peak;
@@ -232,21 +233,21 @@ namespace Ghuri
 
         static void Pluck(float[] d, float start, float freq, float dur, float amp)
         {
-            // Karplus-Strong plucked string
+            // Karplus-Strong: a noise burst in a delay line, averaged each pass, rings like a plucked string
             int s0 = (int)(start * Rate);
             int period = Mathf.Max(2, (int)(Rate / freq));
             var ring = new float[period];
             for (int i = 0; i < period; i++) ring[i] = Noise();
             int n = (int)(dur * Rate);
             int idx = 0;
-            for (int i = 0; i < n && s0 + i < d.Length; i++)
+            for (int i = 0; i < n; i++)
             {
                 int next = (idx + 1) % period;
                 float v = ring[idx];
                 ring[idx] = (v + ring[next]) * 0.498f;
                 idx = next;
                 float env = i < 40 ? i / 40f : 1f;
-                d[s0 + i] += v * amp * env;
+                d[(s0 + i) % d.Length] += v * amp * env;   // tails wrap to the start, so the loop point doesn't click
             }
         }
 
@@ -255,11 +256,11 @@ namespace Ghuri
             int s0 = (int)(start * Rate);
             int n = (int)(dur * Rate);
             float ph = 0;
-            for (int i = 0; i < n && s0 + i < d.Length; i++)
+            for (int i = 0; i < n; i++)
             {
                 float u = i / (float)n;
                 ph += Mathf.Lerp(f0, f1, Mathf.Sqrt(u)) / Rate;
-                d[s0 + i] += Mathf.Sin(ph * Mathf.PI * 2f) * Mathf.Exp(-u * 5f) * amp;
+                d[(s0 + i) % d.Length] += Mathf.Sin(ph * Mathf.PI * 2f) * Mathf.Exp(-u * 5f) * amp;
             }
         }
 
@@ -268,12 +269,12 @@ namespace Ghuri
             int s0 = (int)(start * Rate);
             int n = (int)(0.04f * Rate);
             float prev = 0;
-            for (int i = 0; i < n && s0 + i < d.Length; i++)
+            for (int i = 0; i < n; i++)
             {
                 float u = i / (float)n;
                 float x = Noise();
                 float hp = x - prev; prev = x;
-                d[s0 + i] += hp * (1f - u) * amp;
+                d[(s0 + i) % d.Length] += hp * (1f - u) * amp;
             }
         }
     }

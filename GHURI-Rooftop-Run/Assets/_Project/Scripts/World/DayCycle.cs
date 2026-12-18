@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Golden dusk -> pink sunset -> indigo night, driven by distance. Only shader globals change
-    /// (sky, fog, light, window glow): there is no real-time lighting work.
+    /// Golden dusk to pink sunset to indigo night, driven by distance run. It only blends shader globals
+    /// (sky, fog, light, window glow), so the cycle costs no real-time lighting.
     /// </summary>
     public class DayCycle
     {
@@ -29,7 +29,7 @@ namespace Ghuri
         static readonly int IdSil = Shader.PropertyToID("_GH_SilColor");
         static readonly int IdBackdrop = Shader.PropertyToID("_GH_BackdropTint");
 
-        /// <summary>Direction towards the sun: low, ahead and to the left, where the sun is in the painted skyline.</summary>
+        /// <summary>Points at the sun: low, ahead and to the left, matching where it sits in the painted skyline.</summary>
         public static readonly Vector3 LightDir = new Vector3(-0.62f, 0.5f, 0.6f).normalized;
 
         readonly Key _dusk, _sunset, _night;
@@ -72,7 +72,7 @@ namespace Ghuri
             if (distance < _diff.sunsetDistance) { a = _dusk; b = _sunset; t = distance / _diff.sunsetDistance; }
             else { a = _sunset; b = _night; t = (distance - _diff.sunsetDistance) / Mathf.Max(1f, _diff.nightDistance - _diff.sunsetDistance); }
             t = Mathf.Clamp01(t);
-            t = t * t * (3f - 2f * t);
+            t = t * t * (3f - 2f * t);   // smoothstep, so each phase eases in and out
 
             FogColor = Color.Lerp(a.fog, b.fog, t);
             Night = Mathf.Lerp(a.night, b.night, t);

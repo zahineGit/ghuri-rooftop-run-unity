@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Builds flat-shaded, vertex-coloured low-poly meshes at boot. Used for every model in the game,
-    /// so the build ships no model or texture files. Never called during a run (it allocates).
+    /// Small helper for flat-shaded, vertex-coloured low-poly meshes, used by Models at boot.
+    /// It allocates, so keep it out of the per-frame path.
     /// </summary>
     public class MeshBuilder
     {
@@ -33,7 +33,7 @@ namespace Ghuri
             return l;
         }
 
-        /// <summary>Adds a flat quad (a,b,c,d counter-clockwise seen from the front).</summary>
+        /// <summary>Adds a flat quad; a, b, c, d go clockwise seen from the front, as Unity expects.</summary>
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color ca, Color cb, Color cc, Color cd, float alpha = 0,
             Vector2? uva = null, Vector2? uvb = null, Vector2? uvc = null, Vector2? uvd = null)
         {
@@ -64,7 +64,7 @@ namespace Ghuri
             _t.Add(i); _t.Add(i + 1); _t.Add(i + 2);
         }
 
-        /// <summary>Axis-aligned box. Sides get a vertical gradient (darker at the bottom).</summary>
+        /// <summary>Axis-aligned box. Sides fade darker towards the bottom, a cheap stand-in for ambient occlusion.</summary>
         public void Box(Vector3 min, Vector3 max, Color side, Color top, float bottomShade = 0.82f, bool skipBottom = true)
         {
             var bot = Palette.Shade(side, bottomShade);
@@ -86,7 +86,7 @@ namespace Ghuri
 
         public void Box(Vector3 center, Vector3 size, Color col) => Box(center - size * 0.5f, center + size * 0.5f, col, col, 0.9f, false);
 
-        /// <summary>Vertical prism (cylinder) with flat-shaded sides.</summary>
+        /// <summary>Vertical prism standing in for a cylinder, flat-shaded. topRadius below 0 means same as radius.</summary>
         public void Cylinder(Vector3 baseCenter, float radius, float height, int sides, Color side, Color top, bool cap = true, float topRadius = -1)
         {
             if (topRadius < 0) topRadius = radius;
@@ -107,7 +107,7 @@ namespace Ghuri
             }
         }
 
-        /// <summary>Cone / pyramid with n sides.</summary>
+        /// <summary>Cone or pyramid with the given number of sides. A negative height points it down.</summary>
         public void Cone(Vector3 baseCenter, float radius, float height, int sides, Color col)
         {
             var apex = baseCenter + Vector3.up * height;
@@ -121,7 +121,7 @@ namespace Ghuri
             }
         }
 
-        /// <summary>A flat kite diamond facing -z, two-sided, centred on origin. w = width, h = height.</summary>
+        /// <summary>Flat two-sided kite diamond facing -z. c is where the spars cross, with 62% of h above it.</summary>
         public void Kite(Vector3 c, float w, float h, Color a, Color b)
         {
             var top = c + new Vector3(0, h * 0.62f, 0);
@@ -134,7 +134,7 @@ namespace Ghuri
             Tri(top, c, left, a); Tri(top, right, c, b); Tri(c, bottom, left, b); Tri(c, right, bottom, a);
         }
 
-        /// <param name="readable">keep a CPU copy (needed by meshes a particle system draws)</param>
+        /// <param name="readable">keep the CPU copy; particle systems need it to draw a mesh</param>
         public Mesh ToMesh(string name, bool readable = false)
         {
             var m = new Mesh { name = name };

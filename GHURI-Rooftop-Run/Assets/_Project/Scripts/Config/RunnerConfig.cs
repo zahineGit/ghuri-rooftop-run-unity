@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Ghuri
 {
-    /// <summary>Player feel values (design doc section 4). Tune in the inspector: Assets/_Project/Config/RunnerConfig.asset.</summary>
+    /// <summary>Movement feel values. Tune them in the inspector on Assets/_Project/Config/RunnerConfig.asset.</summary>
     [CreateAssetMenu(menuName = "GHURI/Runner Config", fileName = "RunnerConfig")]
     public class RunnerConfig : ScriptableObject
     {
@@ -34,6 +34,8 @@ namespace Ghuri
         public int tokenValue = 10;
         public int nearMissBonus = 50;
 
+        // Gravity and take-off speed are derived from height and airtime, so designers tune the jump
+        // in terms they can feel instead of fiddling with physics constants.
         public float Gravity => 8f * jumpHeight / (jumpTime * jumpTime);
         public float JumpVelocity => 4f * jumpHeight / jumpTime;
     }

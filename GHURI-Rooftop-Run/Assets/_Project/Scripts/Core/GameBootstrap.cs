@@ -5,8 +5,8 @@ namespace Ghuri
     public enum GameState { Boot, Title, Run, Pause, Crashing, GameOver }
 
     /// <summary>
-    /// The only component in the scene. Builds every system at boot and runs the game state machine:
-    /// Boot -> Title -> Run -> Pause -> GameOver. One Update drives everything, in a fixed order.
+    /// The one MonoBehaviour in the scene. It builds every system in Awake, runs the game state machine
+    /// (Title, Run, Pause, Crashing, GameOver) and ticks everything from a single Update in a fixed order.
     /// </summary>
     public class GameBootstrap : MonoBehaviour
     {
@@ -43,7 +43,7 @@ namespace Ghuri
         string _hintClimb, _hintWallRun;
         int _climbs, _wallRuns;
 
-        // test capture: GHURI.exe -ghcapture <folder> saves a title shot and run shots, then quits
+        // Test capture. "GHURI.exe -ghcapture <folder>" saves a title shot and a set of run shots, then quits.
         string _captureDir;
         float _captureClock;
         int _captureIndex;
@@ -106,8 +106,8 @@ namespace Ghuri
 
             var args = System.Environment.GetCommandLineArgs();
 #if UNITY_EDITOR
-            // in the Editor the command line is the Editor's own: test switches only count while the
-            // Play-mode test tool (GhuriEditorTest) is running, never for a normal press of Play
+            // In the Editor these are the Editor's own args, so only honour test switches when the
+            // GhuriEditorTest play-mode tool started us, not on a normal press of Play.
             if (string.IsNullOrEmpty(UnityEditor.SessionState.GetString("ghedtest.dir", ""))) args = new string[0];
 #endif
             for (int i = 0; i < args.Length - 1; i++)
@@ -117,16 +117,16 @@ namespace Ghuri
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "-ghtouch") _ui.ShowTouch = true;
-                if (args[i] == "-ghwind") _testWind = true;   // test: Kite Wind at 85 m so the HUD timer can be captured
-                if (args[i] == "-ghfilm") { _film = true; Time.captureFramerate = 30; }
+                if (args[i] == "-ghwind") _testWind = true;   // test switch: force Kite Wind at 85 m so the HUD timer shows up in shots
+                if (args[i] == "-ghfilm") { _film = true; Time.captureFramerate = 30; }   // test switch: record every frame of each move on a fixed clock
                 if (args[i] == "-ghside") _sideCam = true;
                 if (args[i] == "-ghback") _backCam = true;
                 if (args[i] == "-ghsky") _skyTest = true;
-                if (args[i] == "-ghscroll") _scrollTest = true;
-                if (args[i] == "-ghnovice") _novice = true;   // test: a first run with no input at all, to see how far the safety net carries
-                if (args[i] == "-ghskyline") { _scrollTest = true; _skylineTest = true; }   // test: still title camera, the skyline grows fast and changes district twice
-                if (args[i] == "-ghbirds") { _scrollTest = true; _birdFilm = true; Time.captureFramerate = 30; }   // test: every frame for 2 s, still camera   // test: still title camera, backdrop scrolled at a fixed rate, frames every 0.5 s     // test: a frame every 0.25 s of the run, to watch the backdrop and birds move
-                if (args[i] == "-ghover") _testOver = true;   // test: after the run shots, pause, then crash, and capture both screens   // test: record every frame of each move on a fixed clock
+                if (args[i] == "-ghscroll") _scrollTest = true;   // test switch: still title camera, backdrop scrolled at a fixed rate, a frame every 0.5 s
+                if (args[i] == "-ghnovice") _novice = true;   // test switch: first run with no input at all, to see how far the safety net carries
+                if (args[i] == "-ghskyline") { _scrollTest = true; _skylineTest = true; }   // test switch: still title camera, skyline grows fast and changes district twice
+                if (args[i] == "-ghbirds") { _scrollTest = true; _birdFilm = true; Time.captureFramerate = 30; }   // test switch: every frame for 2 s from a still camera
+                if (args[i] == "-ghover") _testOver = true;   // test switch: after the run shots, pause, then crash, and capture both screens
             }
             for (int i = 0; i < args.Length - 1; i++)
                 if (args[i] == "-ghcluster") int.TryParse(args[i + 1], out _track.ForceCluster);
@@ -148,7 +148,7 @@ namespace Ghuri
                 _fx.Dust(_player.Position, 6, 1.6f);
             };
             _player.HardLanding += v => _cam.Shake(0.12f);
-            // parkour: the first time each move is done in a session its hint stops showing
+            // parkour counters feed the hints, which stop once a move has been done twice this session
             _player.Climbed += () => { _climbs++; QueueMoveShot("climb", 0.06f, 0.15f, 0.28f); _audio.Play(Sfx.Jump, 0.55f, 0.8f); _fx.Dust(_player.Position + Vector3.up * 1.2f, 5, 1.2f); };
             _player.WallRunStarted += () => { _wallRuns++; QueueMoveShot("wallrun", 0.12f, 0.35f, 0.6f, 0.85f); _audio.Play(Sfx.Slide, 0.5f, 1.3f); _cam.Shake(0.05f); };
             _player.Rolled += () => { QueueMoveShot("roll", 0.05f, 0.18f, 0.32f); _audio.Play(Sfx.Slide, 0.45f, 0.85f); _fx.Dust(_player.Position, 10, 2.2f); };
@@ -208,7 +208,7 @@ namespace Ghuri
             };
             _ui.QualityToggled += () =>
             {
-                // Auto -> High -> Low -> Auto
+                // cycles Auto, High, Low
                 _save.SetQuality(_save.Quality == 2 ? 1 : _save.Quality == 1 ? 0 : 2);
                 _perf.SetQuality(_save.Quality, _isMobile);
                 _ui.SetToggles(_save.Muted, _save.Quality, _save.ShakeOn);
@@ -229,9 +229,9 @@ namespace Ghuri
             _tutorialRun = tutorial;
             _track.Reset(System.Environment.TickCount, tutorial);
             _player.Reset();
-            // a quiet safety net for the opening: through the whole tutorial on the first run, the first 200 m after that
+            // quiet safety net for the opening: the whole tutorial on a first run, the first 200 m after that
             _player.Assists = tutorial ? 6 : 2;
-            _assistUntil = tutorial ? assets.difficulty.tutorialDistance : 200f;   // the first run forgives a few late reactions
+            _assistUntil = tutorial ? assets.difficulty.tutorialDistance : 200f;   // forgives a few late reactions
             _score.Reset();
             _fx.ClearAll();
             _input.Clear();
@@ -287,13 +287,13 @@ namespace Ghuri
         {
             _state = GameState.Crashing;
             _crashClock = 0f;
-            Time.timeScale = 0f; // 80 ms hit-stop
+            Time.timeScale = 0f; // 80 ms hit-stop, then slow-mo; see TickCrashing
             _audio.Play(Sfx.Crash, 1f);
             _cam.Shake(0.5f);
             _fx.Crash(_player.Position);
             _audio.SetMix(0.2f, 0.08f);
-            if (_captureDir != null) { _newBest = false; return; }   // test runs never touch the saved best score
-            // NEW BEST only when an earlier best was beaten: never on the very first run
+            if (_captureDir != null) { _newBest = false; return; }   // capture runs must not touch the saved best
+            // only celebrate a new best when there was an old one to beat, not on the very first run
             int previousBest = _save.Best;
             _newBest = _save.SubmitScore(_score.Score) && previousBest > 0;
             if (_tutorialRun && _score.Distance > assets.difficulty.tutorialDistance) _save.MarkTutorialDone();
@@ -316,7 +316,7 @@ namespace Ghuri
             float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             _input.Tick();
-            if (Input.touchCount > 0) _ui.ShowTouch = true;   // a touch screen: show the buttons from now on
+            if (Input.touchCount > 0) _ui.ShowTouch = true;   // first touch means a touch screen, so keep the buttons up from now on
             if (_input.AnyInputThisFrame || _input.TappedThisFrame) _audio.Unlock();
 
             switch (_state)
@@ -329,7 +329,7 @@ namespace Ghuri
             }
 
             if (_captureDir != null) TickCapture();
-            _perf.Tick(Time.unscaledDeltaTime, _state == GameState.Run && !_film);   // film mode runs on a fixed clock: do not let it lower quality
+            _perf.Tick(Time.unscaledDeltaTime, _state == GameState.Run && !_film);   // film mode runs on a fixed clock, so its frame times would wrongly drop quality
             _ui.SetFps(_perf.Fps);
             _ui.Tick(udt);
             _audio.Tick(udt);
@@ -340,7 +340,7 @@ namespace Ghuri
         int _moveShots;
         readonly System.Collections.Generic.Dictionary<string, int> _moveSeen = new System.Collections.Generic.Dictionary<string, int>();
 
-        /// <summary>Capture mode: photograph a parkour move as a short sequence of frames (first two of each move).</summary>
+        /// <summary>Capture mode only. Shoots a short burst of frames of a parkour move, for the first two of each kind.</summary>
         void QueueMoveShot(string name, params float[] delays)
         {
             if (_captureDir == null || _moveShots >= 24) return;
@@ -361,7 +361,7 @@ namespace Ghuri
         int _filmFrame, _filmTotal;
         readonly System.Collections.Generic.Dictionary<string, int> _filmSeen = new System.Collections.Generic.Dictionary<string, int>();
 
-        /// <summary>Film mode: record every frame of a move. Specific moves take over a plain jump or lane change that just began.</summary>
+        /// <summary>Film mode only. Records every frame of a move; a parkour move can take over from a jump or lane change that only just started.</summary>
         void Film(string name, float dur)
         {
             if (!_film || _captureDir == null || _filmTotal > 900) return;
@@ -382,7 +382,7 @@ namespace Ghuri
         {
             if (_film && _player.WallRunning && _player.Rig.FootL != null)
             {
-                // test: how far each foot and the hips are from the wall face (negative = inside the wall)
+                // test log: distance of each foot and the hips from the wall face, negative means inside it
                 float face = Kit.RunWallFace;
                 float s = _player.WallSide;
                 var r = _player.Rig;
@@ -433,7 +433,7 @@ namespace Ghuri
             }
             if (_skyTest)
             {
-                // a long run: a frame every 1.5 s for a minute, to watch the skyline grow and change district
+                // long run, a frame every 1.5 s for a minute, to watch the skyline grow and change district
                 if (_state == GameState.Title && _captureClock > 2.5f) StartRun(false);
                 if (_state == GameState.Run && _captureClock >= _skyNext && _skyFrame < 40)
                 {
@@ -450,12 +450,12 @@ namespace Ghuri
                 _moveShotAt[i] = -1f;
                 string mf = System.IO.Path.Combine(_captureDir, $"move{_moveShots++}_{_moveShotName[i]}_{Screen.width}x{Screen.height}.png");
                 ScreenCapture.CaptureScreenshot(mf);
-                break;   // one screenshot per frame
+                break;   // CaptureScreenshot only handles one per frame
             }
             if (_state == GameState.Title && _captureIndex == 1) StartRun(false);
             if (_captureIndex >= CaptureTimes.Length && _testOver)
             {
-                // pause screen, then let the kid crash into the next obstacle and capture the game-over screen
+                // shoot the pause screen, then turn the autopilot off so the kid crashes, and shoot game over
                 string tag = $"{Screen.width}x{Screen.height}";
                 if (_overStep == 0 && _state == GameState.Run) { SetPaused(true); _overClock = _captureClock; _overStep = 1; }
                 else if (_overStep == 1 && _captureClock > _overClock + 0.6f) { ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(_captureDir, $"pause_{tag}.png")); _overStep = 2; _overClock = _captureClock; }
@@ -511,7 +511,7 @@ namespace Ghuri
             _score.Tokens = _player.Tokens;
             _score.NearMisses = _player.NearMisses;
 
-            // floating origin
+            // floating origin: pull everything back every 200 m so float precision never drifts on long runs
             if (_player.Position.z > OriginShiftDistance)
             {
                 float d = OriginShiftDistance;
@@ -525,7 +525,7 @@ namespace Ghuri
             _track.Tick(_player.Position.z, _score.Distance, _player.Speed, dt, _player.KiteWindActive, _player.Position);
             AfterMove(dt);
 
-            // the HUD best follows the score once it passes the saved best
+            // once the score passes the saved best, the HUD best climbs with it
             int shownBest = Mathf.Max(_save.Best, _score.Score);
             if (shownBest != _hudBest) { _hudBest = shownBest; _ui.SetBest(shownBest); }
 
@@ -533,7 +533,7 @@ namespace Ghuri
             _ui.UpdateHud(_score.Score, Mathf.FloorToInt(_score.Distance), _player.Tokens,
                 _player.KiteWindActive ? _player.KiteWindTime / assets.runner.kiteWindDuration : 0f);
 
-            // tutorial hints
+            // Basic hints only on the tutorial run. Glide, climb and wall-run hints show on any run until learnt.
             string hint = null;
             string key = _track.HintAhead(_player.Position.z, 20f);
             if (key != null)
@@ -563,7 +563,7 @@ namespace Ghuri
             float ground = _track.GroundAt(_player.Lane, _player.Position.z);
             _cam.SetParkour(_player.Climbing, _player.ClimbTop, _player.WallRunning, _player.WallSide);
             _cam.Tick(dt, _player.Position, _player.Speed, _player.LateralVelocity, _player.Grounded || _player.Dead || _player.Climbing, diff.maxSpeed);
-            if (_backCam)   // test: straight behind the kid, level, like a Scene view, to judge the gap to a wall
+            if (_backCam)   // test switch: level camera straight behind the kid, to judge the gap to a wall
             {
                 var p = _player.Position;
                 var ct = _cam.Cam.transform;
@@ -571,7 +571,7 @@ namespace Ghuri
                 ct.rotation = Quaternion.Euler(4f, 0f, 0f);
                 _cam.Cam.fieldOfView = 55f;
             }
-            else if (_sideCam)   // test: watch the kid from the side to judge arcs against walls
+            else if (_sideCam)   // test switch: side-on camera, to judge jump arcs against walls
             {
                 var p = _player.Position;
                 float sx = p.x > 0.5f ? -3.3f : 3.3f;

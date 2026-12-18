@@ -24,5 +24,7 @@
 /GHURI-Rooftop-Run/Assets/_Project/Art/Kid/*.fbx
 /GHURI-Rooftop-Run/Assets/_Project/Art/Kid/*.fbx.meta
 
-# --- raw downloads already imported into the project
+# --- raw downloads already imported into the project (the unrigged kid is in art/kid-source)
 /art/tripo/
+# working screenshots from development; the curated ones are in docs/media
+/art/screens/

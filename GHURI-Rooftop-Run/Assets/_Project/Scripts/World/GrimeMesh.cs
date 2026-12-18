@@ -4,14 +4,14 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// The grime layer laid over a rooftop floor: one mesh of soft transparent quads cut from the grime atlas
-    /// (moss, damp stains with tide marks, dirt and soot, algae bands along the wall bases). It breaks up large
-    /// even areas of floor texture at one draw call per roof. Several variants are built at start; each roof
-    /// picks one and may turn it round, so no two neighbouring roofs weather the same way.
+    /// Weathering for a rooftop floor: one mesh of soft transparent quads cut from the grime atlas (moss, damp
+    /// stains, dirt, algae along the wall bases). Breaks up big flat areas of floor texture for one draw call per
+    /// roof. A few variants are built at start and each roof picks one, sometimes turned round, so neighbouring
+    /// roofs rarely weather the same way.
     /// </summary>
     public static class GrimeMesh
     {
-        // atlas cells (u0, v0); each cell is 0.5 x 0.5
+        // bottom-left corners of the four atlas cells, each 0.5 x 0.5 in UV
         static readonly Vector2 Moss = new Vector2(0f, 0f), Stain = new Vector2(0.5f, 0f),
                                 Dirt = new Vector2(0f, 0.5f), Band = new Vector2(0.5f, 0.5f);
 
@@ -39,7 +39,7 @@ namespace Ghuri
                     {
                         float w = R(0.7f, 1.5f);
                         float x0 = side * inner, x1 = side * (inner - w);
-                        // v = 1 is the dark edge, against the wall
+                        // v = 1 is the dark edge and goes against the wall
                         var a = new Vector3(x0, y, z); var b = new Vector3(x0, y, z + len);
                         var c = new Vector3(x1, y, z + len); var d = new Vector3(x1, y, z);
                         Quad(v, uv, col, tri, side < 0 ? new[] { a, b, c, d } : new[] { d, c, b, a },
@@ -52,8 +52,8 @@ namespace Ghuri
                 y += 0.0008f;
             }
 
-            // lane cues: a foot-worn path down the middle of each lane, broken into runs, and a thin seam
-            // between lanes, so you can read which lane you are in and where the next obstacle sits
+            // Lane cues: a foot-worn path down each lane and a thin seam between lanes, so at speed you can
+            // still tell which lane you're in and which lane the next obstacle is in.
             for (int lane = -1; lane <= 1; lane++)
             {
                 float z = R(0f, 1.2f);
@@ -72,7 +72,7 @@ namespace Ghuri
                 float z = R(0f, 0.5f);
                 while (z < length - 0.5f)
                 {
-                    // a tile seam: a dark grout line with a sun-caught lip beside it, in long runs
+                    // tile seam: dark grout line with a sunlit lip beside it, laid in long runs
                     float len = Mathf.Min(R(5f, 11f), length - 0.1f - z);
                     if (len > 0.6f)
                     {
@@ -85,12 +85,12 @@ namespace Ghuri
                 y += 0.0008f;
             }
 
-            // big damp stains and dirt smears anywhere, including the running lanes
+            // big damp stains and dirt smears can land anywhere, lanes included
             int stains = 4 + rng.Next(3), dirts = 3 + rng.Next(3), moss = 9 + rng.Next(6);
             for (int i = 0; i < stains; i++)
             {
                 float s = R(2.6f, 5.4f);
-                // spread along the roof so every stretch of floor gets some
+                // one per slice of roof length, so no stretch of floor stays clean
                 float zc = (i + (float)rng.NextDouble()) / stains * length;
                 Patch(v, uv, col, tri, rng, Stain, R(-inner + 1f, inner - 1f), Mathf.Clamp(zc, s * 0.5f, length - s * 0.5f), s, s * R(0.7f, 1.2f), y, Tint(rng, 0.8f, 1f));
                 y += 0.0008f;
@@ -101,14 +101,14 @@ namespace Ghuri
                 Patch(v, uv, col, tri, rng, Dirt, R(-inner + 0.8f, inner - 0.8f), Mathf.Clamp(R(0, length), s * 0.5f, length - s * 0.5f), s * R(1f, 1.6f), s, y, Tint(rng, 0.75f, 1f));
                 y += 0.0008f;
             }
-            // moss grows in the damp: mostly near the walls and in the corners, some out on the open floor,
-            // each clump trailing a few small tufts so it spreads instead of sitting as one stamp
+            // Moss likes the damp, so 70% of clumps hug the walls. Each one trails a few small tufts so it looks
+            // like it spread, rather than being stamped down once.
             for (int i = 0; i < moss; i++)
             {
                 float s = R(0.9f, 2.6f);
                 int side = rng.NextDouble() < 0.5 ? -1 : 1;
                 float x = rng.NextDouble() < 0.7 ? side * (inner - R(0.3f, 1.4f)) : R(-inner + 1f, inner - 1f);
-                // spread along the roof by index so the clumps never bunch at one end
+                // spaced along the roof by index so clumps never bunch up at one end
                 float z = Mathf.Clamp((i + R(0.1f, 0.9f)) * length / moss, s * 0.5f, length - s * 0.5f);
                 Patch(v, uv, col, tri, rng, Moss, x, z, s, s * R(0.8f, 1.25f), y, Tint(rng, 0.85f, 1f));
                 y += 0.0008f;
@@ -151,14 +151,13 @@ namespace Ghuri
             var ax = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * (sx * 0.5f);
             var az = new Vector3(-Mathf.Sin(ang), 0, Mathf.Cos(ang)) * (sz * 0.5f);
             var o = new Vector3(x, y, z);
-            bool flip = rng.NextDouble() < 0.5;   // mirror the art (u), keep the quad facing up
+            bool flip = rng.NextDouble() < 0.5;   // mirror the art in u for variety; the quad still faces up
             float u0 = flip ? 1f : 0f, u1 = flip ? 0f : 1f;
             Quad(v, uv, col, tri, new[] { o - ax - az, o - ax + az, o + ax + az, o + ax - az },
                 new[] { UV(cell, u0, 0), UV(cell, u0, 1), UV(cell, u1, 1), UV(cell, u1, 0) }, c);
         }
 
-        /// <summary>A strip along z, centred on x, from z to z + len.</summary>
-        /// <summary>A line sampled from the solid patch in the atlas corner (no texture breakup).</summary>
+        /// <summary>A flat-coloured line along z, sampled from the solid corner of the atlas (no texture detail).</summary>
         static void Solid(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri, float x, float z, float w, float len, float y, Color c)
         {
             float h = w * 0.5f;
@@ -167,6 +166,7 @@ namespace Ghuri
                 new[] { s, s, s, s }, c);
         }
 
+        /// <summary>A textured strip along z, centred on x, from z to z + len.</summary>
         static void Strip(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri, Vector2 cell, float x, float z, float w, float len, float y, Color c)
         {
             float h = w * 0.5f;
@@ -174,12 +174,12 @@ namespace Ghuri
                 new[] { UV(cell, 0.3f, 0), UV(cell, 0.3f, 1), UV(cell, 0.7f, 1), UV(cell, 0.7f, 0) }, c);
         }
 
-        /// <summary>Corners in order so the face points up (clockwise seen from above).</summary>
+        /// <summary>Adds an upward-facing quad. Corners can come in either winding; it gets fixed below.</summary>
         static void Quad(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri, Vector3[] p, Vector2[] t, Color c)
         {
             int b = v.Count;
             for (int i = 0; i < 4; i++) { v.Add(p[i]); uv.Add(t[i]); col.Add(c); }
-            // make sure the triangle winding faces +y whatever order the corners came in
+            // flip the winding if needed so the face always points +y
             var nrm = Vector3.Cross(p[1] - p[0], p[2] - p[0]);
             if (nrm.y > 0f) { tri.Add(b); tri.Add(b + 1); tri.Add(b + 2); tri.Add(b); tri.Add(b + 2); tri.Add(b + 3); }
             else { tri.Add(b); tri.Add(b + 2); tri.Add(b + 1); tri.Add(b); tri.Add(b + 3); tri.Add(b + 2); }

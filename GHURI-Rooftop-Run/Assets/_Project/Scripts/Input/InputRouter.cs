@@ -6,9 +6,9 @@ namespace Ghuri
     public enum GameCommand { None, Left, Right, Jump, Slide, Pause, Confirm }
 
     /// <summary>
-    /// Turns touch swipes, mouse drags and keys into one set of game commands.
-    /// Swipes fire as soon as the finger has moved far enough (same frame), not on release.
-    /// Commands wait in a small buffer so the player can act a moment early.
+    /// Turns swipes, mouse drags and keys into one set of game commands. A swipe fires the frame the finger
+    /// has moved far enough rather than on release, which makes it feel much snappier. Commands sit in a
+    /// short buffer so a press slightly too early still counts.
     /// </summary>
     public class InputRouter
     {
@@ -26,18 +26,20 @@ namespace Ghuri
         public bool TappedThisFrame { get; private set; }
         public bool AnyInputThisFrame { get; private set; }
 
-        /// <summary>The on-screen jump button is held (glide while Kite Wind is on).</summary>
+        /// <summary>True while the on-screen jump button is held, which glides during Kite Wind.</summary>
         public bool ButtonHeld;
 
-        /// <summary>A command from an on-screen touch button.</summary>
+        /// <summary>Queues a command from an on-screen button (also used by the test autopilot).</summary>
         public void Press(GameCommand c) => Push(c);
+
+        // scales with screen size, with a floor so tiny screens don't fire on a wobble
 
         float SwipeThreshold => Mathf.Max(24f, Mathf.Min(Screen.width, Screen.height) * 0.045f);
 
         public InputRouter()
         {
             Input.simulateMouseWithTouches = false;
-            Input.multiTouchEnabled = true;   // a thumb on a touch button and another swiping
+            Input.multiTouchEnabled = true;   // one thumb can hold a button while the other swipes
         }
 
         public void Tick()
@@ -55,13 +57,14 @@ namespace Ghuri
             AnyInputThisFrame = true;
             if (_count == _queue.Length)
             {
+                // full, so drop the oldest; mashing shouldn't lose the newest press
                 for (int i = 1; i < _count; i++) _queue[i - 1] = _queue[i];
                 _count--;
             }
             _queue[_count++] = new Buffered { cmd = c, time = Time.unscaledTime };
         }
 
-        /// <summary>Oldest command younger than maxAge; removes it.</summary>
+        /// <summary>Removes and returns the oldest command younger than maxAge, discarding stale ones on the way.</summary>
         public GameCommand Pop(float maxAge)
         {
             float now = Time.unscaledTime;
@@ -75,7 +78,7 @@ namespace Ghuri
             return GameCommand.None;
         }
 
-        /// <summary>Looks at the oldest live command without removing it.</summary>
+        /// <summary>Returns the oldest command younger than maxAge without consuming it. Stale ones are dropped.</summary>
         public GameCommand Peek(float maxAge)
         {
             float now = Time.unscaledTime;
@@ -159,6 +162,7 @@ namespace Ghuri
         void End(Vector2 p)
         {
             Move(p);
+            // a short press that never became a swipe is a tap (starts the run from the title)
             if (!_fired && Time.unscaledTime - _downTime < 0.35f) TappedThisFrame = true;
             _tracking = false;
             _fingerId = -1;

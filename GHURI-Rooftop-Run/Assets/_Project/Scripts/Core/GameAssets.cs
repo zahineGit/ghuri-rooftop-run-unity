@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Ghuri
 {
-    /// <summary>Asset references the runtime needs. Created by GHURI > Setup Project (Editor/GhuriSetup.cs).</summary>
+    /// <summary>Every asset reference the game needs at runtime, in one place. GHURI > Setup Project (Editor/GhuriSetup.cs) creates and fills it.</summary>
     [CreateAssetMenu(menuName = "GHURI/Game Assets", fileName = "GameAssets")]
     public class GameAssets : ScriptableObject
     {

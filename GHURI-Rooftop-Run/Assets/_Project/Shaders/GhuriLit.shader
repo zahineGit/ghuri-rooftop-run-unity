@@ -1,10 +1,13 @@
-// GHURI lit: textured, per-pixel wrap lighting driven by the day-cycle globals, warm sunset rim light and
+// GHURI lit. Textured, per-pixel wrap lighting from the day-cycle globals, plus a warm sunset rim and
 // distance fog. Used by the kid, the Tripo props and the modular rooftop kit (concrete, plaster, facades, cloth).
-// _HueShift / _Sat give colour variants from one texture (pink facade -> mint, blue, cream) without new textures.
-// _Sway > 0 moves vertices by the weight in uv2.x (laundry cloth). _Cull = 0 for double-sided cloth.
-// uv2.y = baked corner darkness from the kit builder (0 = open, 1 = deep corner); meshes without uv2 read 0.
-// _NORMALMAP: tangent-space relief from _BumpMap. _Spec/_Gloss: sun sheen. _Macro: large-scale colour breakup
-// (the albedo sampled at 1/8 scale), so a tiling floor or wall never shows the same repeat twice.
+//
+// Knobs:
+//   _HueShift / _Sat  recolour one texture into variants, e.g. a pink facade into mint, blue or cream.
+//   _Sway             laundry cloth movement, weighted per vertex by uv2.x. Pair with _Cull = 0 for two-sided cloth.
+//   uv2.y             corner darkness baked by the kit builder, 0 open to 1 deep corner. Meshes without uv2 read 0.
+//   _NORMALMAP        tangent-space relief from _BumpMap.
+//   _Spec / _Gloss    a soft sun sheen.
+//   _Macro            the albedo resampled at roughly 1/8 scale to break up visible tiling on big floors and walls.
 Shader "GHURI/Lit"
 {
     Properties
@@ -118,7 +121,7 @@ Shader "GHURI/Lit"
 
             half3 HueSat(half3 c, half turns, half sat)
             {
-                // rotate hue in YIQ space, then scale chroma
+                // Rotate hue in YIQ space and scale chroma. Cheaper than a trip through HSV and luma stays put.
                 half y = dot(c, half3(0.299h, 0.587h, 0.114h));
                 half i = dot(c, half3(0.596h, -0.274h, -0.322h));
                 half q = dot(c, half3(0.211h, -0.523h, 0.312h));
@@ -135,7 +138,8 @@ Shader "GHURI/Lit"
             {
                 if (_Sway > 0)
                 {
-                    // laundry right in front of the camera dissolves (screen-door), so a slide under it never fills the screen with cloth
+                    // Screen-door dissolve for laundry close to the camera, otherwise sliding under a line
+                    // fills the screen with cloth. The noise is interleaved gradient noise.
                     float camD = distance(i.positionWS, _WorldSpaceCameraPos.xyz);
                     float keep = saturate((camD - 1.4) / 2.2);
                     float noise = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
@@ -144,7 +148,7 @@ Shader "GHURI/Lit"
                 half3 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb * _Tint.rgb;
                 if (_Macro > 0)
                 {
-                    // the same texture, 8x bigger and rotated, as a slow light/dark and warm/cool breakup
+                    // same texture, about 8x larger and rotated 90 degrees, used as a slow light/dark and warm/cool variation
                     half3 big = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, float2(i.uv.y, -i.uv.x) * 0.127 + 0.31).rgb;
                     half lum = dot(big, half3(0.33h, 0.34h, 0.33h));
                     albedo *= lerp(1.0h, (lum * 0.9h + 0.6h) * half3(1.04h, 1.0h, 0.95h), _Macro);
@@ -169,16 +173,17 @@ Shader "GHURI/Lit"
             #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
                 sh = MainLightRealtimeShadow(TransformWorldToShadowCoord(i.positionWS));
             #endif
-                // strong low sun over a softer sky fill, so cast shadows read clearly (purple-tinted by the fill)
+                // Strong low sun over a weaker sky fill so cast shadows read clearly; the fill gives them their purple tint.
+                // Baked AO darkens the fill fully but only takes part of the sun.
                 half ao = i.ao;
                 half3 lit = albedo * (amb * 0.8h * ao + (half3)_GH_LightColor.rgb * (wrap * wrap * 1.55h) * sh * (0.55h + 0.45h * ao));
 
-                // sun sheen: a soft Blinn highlight that the relief map breaks up (worn concrete, tiles, painted metal)
+                // Blinn sun sheen. With a normal map it breaks up nicely on worn concrete, tiles and painted metal.
                 half3 hv = normalize(l + v);
                 half spec = pow(saturate(dot(n, hv)), _Gloss) * _Spec * sh * ao;
                 lit += (half3)_GH_LightColor.rgb * spec * (0.6h + 0.4h * dot(albedo, half3(0.33h, 0.34h, 0.33h)));
 
-                // warm backlight from the low sun ahead of the runner
+                // warm rim from the low sun ahead of the runner, strongest on silhouettes facing into it
                 half fres = 1.0h - saturate(dot(n, v));
                 half facingSun = saturate(dot(-v, (half3)_GH_SunDir.xyz) * 0.5h + 0.5h);
                 lit += (half3)_GH_SunColor.rgb * (fres * fres * fres) * facingSun * _Rim * (0.4h + 0.6h * sh);
@@ -232,6 +237,7 @@ Shader "GHURI/Lit"
                 float3 ws = TransformObjectToWorld(v.positionOS.xyz);
                 float3 n = TransformObjectToWorldNormal(v.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, n, _LightDirection));
+                // clamp to the near plane so casters behind the shadow camera still land in the map
             #if UNITY_REVERSED_Z
                 cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
             #else

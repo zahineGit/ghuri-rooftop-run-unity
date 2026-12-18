@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Pools for every runtime object (chunks, obstacles, tokens, props). Everything is created up front,
-    /// so a run makes zero Instantiate/Destroy calls.
+    /// A simple Transform pool used for everything the track spawns (roofs, obstacles, tokens, props).
+    /// Pools prewarm at boot so a normal run never instantiates or destroys anything.
     /// </summary>
     public class Pool
     {
@@ -49,6 +49,7 @@ namespace Ghuri
 
     public static class PoolFactory
     {
+        /// <summary>A bare mesh renderer with shadows, probes and occlusion culling all off, to keep it cheap.</summary>
         public static Transform MeshObject(string name, Mesh mesh, Material mat, Transform parent)
         {
             var go = new GameObject(name);
@@ -64,7 +65,7 @@ namespace Ghuri
             return go.transform;
         }
 
-        /// <summary>A mesh with one material per submesh (rooftop kit pieces).</summary>
+        /// <summary>Multi-material version for kit pieces. Unlike the single-material one, these cast and receive shadows.</summary>
         public static Transform MeshObject(string name, Mesh mesh, Material[] mats, Transform parent)
         {
             var t = MeshObject(name, mesh, mats[0], parent);
@@ -73,11 +74,6 @@ namespace Ghuri
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             r.receiveShadows = true;
             return t;
-        }
-
-        public static void SetMesh(Transform t, Mesh mesh)
-        {
-            t.GetComponent<MeshFilter>().sharedMesh = mesh;
         }
     }
 }

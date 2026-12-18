@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Ghuri
 {
-    /// <summary>Best score and settings in PlayerPrefs (stored in the browser's IndexedDB on Web).</summary>
+    /// <summary>Best score and settings, kept in PlayerPrefs. On WebGL that ends up in the browser's IndexedDB.</summary>
     public class SaveService
     {
         const string KBest = "ghuri.best", KMuted = "ghuri.muted", KQuality = "ghuri.quality.v2",
@@ -10,7 +10,7 @@ namespace Ghuri
 
         public int Best { get; private set; }
         public bool Muted { get; private set; }
-        /// <summary>0 = Low, 1 = High, 2 = Auto (the default: starts medium, adapts to the device)</summary>
+        /// <summary>0 Low, 1 High, 2 Auto. Auto is the default; it starts at medium and adapts to the device.</summary>
         public int Quality { get; private set; }
         public bool TutorialDone { get; private set; }
         public bool ShakeOn { get; private set; }
@@ -26,7 +26,7 @@ namespace Ghuri
             GlideHintSeen = PlayerPrefs.GetInt(KGlideHint, 0) == 1;
         }
 
-        /// <returns>true if this is a new best</returns>
+        /// <returns>True if the score beat the saved best.</returns>
         public bool SubmitScore(int score)
         {
             if (score <= Best) return false;
@@ -43,7 +43,7 @@ namespace Ghuri
         public void MarkGlideHintSeen() { if (GlideHintSeen) return; GlideHintSeen = true; PlayerPrefs.SetInt(KGlideHint, 1); PlayerPrefs.Save(); }
     }
 
-    /// <summary>Score = distance + tokens x 10 + near-miss bonuses.</summary>
+    /// <summary>Score is metres run, plus a bonus per token and per near miss (values in RunnerConfig).</summary>
     public class ScoreService
     {
         readonly RunnerConfig _cfg;

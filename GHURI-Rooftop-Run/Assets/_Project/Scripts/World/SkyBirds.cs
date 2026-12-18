@@ -3,15 +3,15 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Live birds in the sky above the rooftops: a pigeon flock wheeling in wide loops (the way Old Dhaka's
-    /// pigeon keepers' flocks do at sunset) and smaller groups crossing the sky. Each bird flaps, glides and
-    /// banks into its turns. All of them are one dynamic mesh rebuilt on the CPU every frame: one draw call.
-    /// Flocks travel along with the run, slower than the kid, so they drift past over 10 to 25 seconds.
+    /// Birds over the rooftops: one pigeon flock wheeling in wide loops, like the pigeon keepers' flocks over
+    /// Old Dhaka at sunset, and smaller groups crossing the sky. Each bird flaps, glides and banks into turns.
+    /// Every bird lives in one dynamic mesh rebuilt on the CPU each frame, so the lot costs one draw call.
+    /// Flocks move with the run but slower than the kid, so they drift past over 10 to 25 seconds.
     /// </summary>
     public class SkyBirds
     {
         // ---------------------------------------------------------------- bird shape (metres, +z forward)
-        // vertices of one bird at rest; wings are rebuilt every frame from the hinge, elbow and tip below
+        // body vertices of one bird; the wings are rebuilt every frame from the root, elbow and tip values below
         static readonly Vector3 Nose = new Vector3(0, 0.01f, 0.2f), BodyL = new Vector3(-0.05f, 0, 0.02f),
             BodyR = new Vector3(0.05f, 0, 0.02f), Rump = new Vector3(0, 0, -0.1f), Keel = new Vector3(0, -0.045f, 0.03f),
             TailL = new Vector3(-0.065f, 0.01f, -0.23f), TailR = new Vector3(0.065f, 0.01f, -0.23f);
@@ -24,8 +24,8 @@ namespace Ghuri
         class Bird
         {
             public float phase, flapHz, glideUntil, flapUntil, shade, scale;
-            public float seed;            // fixed per bird: varies its path. (phase runs at the flap rate: never use it for the path)
-            public Vector3 offset;        // place in the formation
+            public float seed;            // fixed per bird, varies its path. Don't use phase for that, it runs at the flap rate.
+            public Vector3 offset;        // slot in the formation
             public Vector3 pos, prevPos;   // relative to the player
             public float bank;
         }
@@ -33,7 +33,7 @@ namespace Ghuri
         class Flock
         {
             public bool circling;
-            public Vector3 centre;       // relative to the player (circling) or start point (crossing)
+            public Vector3 centre;       // loop centre (circling) or current lead position (crossing), relative to the player
             public Vector3 vel;          // crossing velocity relative to the player
             public float radius, angSpeed, angle, height, life, age, drift;
             public Bird[] birds;
@@ -77,7 +77,7 @@ namespace Ghuri
             _mesh.triangles = tri;
             var go = new GameObject("SkyBirds");
             go.transform.SetParent(parent, false);
-            // vertices are written in world space
+            // identity transform, because Tick writes the vertices straight in world space
             go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             go.transform.localScale = Vector3.one;
             go.AddComponent<MeshFilter>().sharedMesh = _mesh;
@@ -88,7 +88,7 @@ namespace Ghuri
             r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
 
-            // stagger the flocks so the sky is never empty and they never arrive together
+            // start the flocks part-way through their passes so the sky isn't empty and they don't arrive together
             for (int i = 0; i < _flocks.Length; i++) Respawn(_flocks[i], i == 0 ? 0.35f : i * 0.5f);
         }
 
@@ -103,7 +103,7 @@ namespace Ghuri
             return f;
         }
 
-        /// <param name="progress">0 = just entering the view, higher = already part-way through its pass</param>
+        /// <param name="progress">0 starts the flock just entering view; higher values start it part-way through its pass</param>
         void Respawn(Flock f, float progress)
         {
             f.age = 0f;
@@ -138,7 +138,7 @@ namespace Ghuri
                 b.flapUntil = Rand(0.5f, 2.5f);
                 b.glideUntil = 0f;
                 b.shade = Rand(0.8f, 1.15f);
-                b.scale = Rand(3.0f, 3.7f);     // far birds drawn a little larger than life so they read
+                b.scale = Rand(3.0f, 3.7f);     // drawn well over life size so they still read at this distance
                 b.bank = 0f;
                 if (f.circling)
                     b.offset = new Vector3(Rand(-1.2f, 1.2f), Rand(-0.8f, 0.8f), -i * 0.085f - Rand(0f, 0.03f));   // x: across the loop, y: height, z: trailing angle (rad)
@@ -157,7 +157,7 @@ namespace Ghuri
         {
             if (f.circling)
             {
-                // the whole stream follows one loop; each bird drifts slowly within it (periods of 6 to 10 s)
+                // the whole stream shares one loop; each bird wanders a little within it on a 6-10 s cycle
                 float a = f.angle + b.offset.z;
                 float r = f.radius + b.offset.x + Mathf.Sin(time * 0.7f + b.seed) * 0.5f;
                 float y = f.height + b.offset.y + Mathf.Sin(a * 2f) * 1.5f + Mathf.Sin(time * 0.9f + b.seed) * 0.3f;
@@ -184,7 +184,7 @@ namespace Ghuri
                 if (f.circling)
                 {
                     f.angle += f.angSpeed * dt;
-                    // the loop travels with the run a little slower than the kid, so it drifts closer
+                    // the loop moves with the run but a bit slower than the kid, so it slowly comes closer
                     f.centre.z -= f.drift * dt * (runSpeed > 0.1f ? 1f : 0.25f);
                     if (f.centre.z < 30f || f.age > f.life) Respawn(f, 0f);
                 }
@@ -199,15 +199,15 @@ namespace Ghuri
                     var b = f.birds[i];
                     b.prevPos = b.pos;
                     b.pos = FlockPos(f, b, time);
-                    // heading: the way it moves against the skyline, plus a little of the run itself
+                    // heading follows its motion against the skyline, plus a little of the run's forward speed
                     Vector3 v = (b.pos - b.prevPos) / Mathf.Max(dt, 1e-4f) + Vector3.forward * runSpeed * 0.15f;
                     if (v.sqrMagnitude < 0.01f) v = Vector3.forward;
                     var fwd = v.normalized;
-                    // bank into the turn: sign of the sideways change of heading
-                    float turn = f.circling ? Mathf.Sign(f.angSpeed) * 22f : 0f;   // + rolls the right wing up: a left turn
+                    // circling birds bank a steady 22 degrees into the loop; crossing birds fly level
+                    float turn = f.circling ? Mathf.Sign(f.angSpeed) * 22f : 0f;   // positive rolls the right wing up, i.e. a left turn
                     b.bank = Mathf.Lerp(b.bank, turn, 1f - Mathf.Exp(-3f * dt));
 
-                    // flap for a while, then glide with wings held up a touch
+                    // bursts of flapping between short glides with the wings held slightly up
                     b.phase += b.flapHz * Mathf.PI * 2f * dt;
                     bool gliding = time < b.glideUntil;
                     if (!gliding && time > b.flapUntil)
@@ -234,7 +234,7 @@ namespace Ghuri
                     _v[vi++] = wp + rot * (TailR * s);
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        // hinge at the root, the inner wing lifts by `flap`, the outer wing by `flap + tipFlap`
+                        // two-joint wing: the inner half lifts by flap at the root, the outer half by flap + tipFlap
                         float c1 = Mathf.Cos(flap), s1 = Mathf.Sin(flap);
                         float c2 = Mathf.Cos(flap + tipFlap), s2 = Mathf.Sin(flap + tipFlap);
                         float ex = RootX + (ElbowX - RootX) * c1, ey = (ElbowX - RootX) * s1;
@@ -247,7 +247,7 @@ namespace Ghuri
                         _v[vi++] = W(ex + (TipBackX - ElbowX) * c2, ey + (TipBackX - ElbowX) * s2, TipBackZ);
                     }
                     for (int k = o; k < vi; k++) _c[k] = col;
-                    // wings a shade lighter than the body: they catch the low sun
+                    // wings a shade lighter and warmer than the body, as if catching the low sun
                     for (int k = o + 7; k < vi; k++) _c[k] = new Color(col.r * 1.12f, col.g * 1.08f, col.b * 1.05f, col.a);
                 }
             }

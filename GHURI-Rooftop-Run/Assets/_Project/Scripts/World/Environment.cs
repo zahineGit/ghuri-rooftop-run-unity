@@ -3,25 +3,25 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Sky dome, the painted Old Dhaka skyline (a far cylinder arc that travels with the camera, so it reads as
-    /// infinitely far) and the runaway kite, all following the player.
+    /// Sky dome, the painted Old Dhaka skyline and the runaway kite, all following the player. The skyline is a
+    /// cylinder arc that travels with the camera, so it reads as infinitely far away.
     /// </summary>
     public class Environment
     {
         const float BackdropRadius = 230f;
         const float BackdropSpanDeg = 130f;
-        const float BackdropEyeV = 0.5f;   // the painting's row that sits at eye level
-        // how far the backdrop's side strips slide per metre run (painting widths): about 1.8 degrees a second
-        // at the start speed and 4.5 at top speed, the parallax of a city some 200 m away
+        const float BackdropEyeV = 0.5f;   // the painting's v that sits at eye level
+        // How far the side strips slide per metre run, in painting widths. Works out to about 1.8 deg/s at
+        // start speed and 4.5 at top speed, roughly the parallax of a city 200 m away.
         const float BackdropScrollPerMetre = 0.0015f;
         static readonly int IdScroll = Shader.PropertyToID("_GH_BackdropScroll");
         float _scroll, _lastCamZ;
-        public float TestScrollSpeed;   // test only: painting widths per second, with the camera standing still
+        public float TestScrollSpeed;   // capture/test hook: painting widths per second with the camera parked
         bool _haveCamZ;
 
-        // each district has its own skyline painting. Its centre (the landmark you run towards) slowly grows as
-        // you run; when the district changes, the next painting fades in through the haze at its normal size.
-        const float GrowPerMetre = 0.0009f;   // about +25% over a district of 280 m
+        // Each district has its own skyline painting. The landmark in its centre slowly grows as you run towards
+        // it, and on a district change the next painting fades in through the haze at normal size.
+        const float GrowPerMetre = 0.0009f;   // roughly +25% over a 280 m district
         const float MaxGrow = 1.4f;
         const float SwapSeconds = 2.4f;
         static readonly int IdPaintA = Shader.PropertyToID("_GH_BackdropA");
@@ -30,7 +30,7 @@ namespace Ghuri
         readonly Texture[] _paintings;
         int _shown, _next = -1;
         float _swap, _growA = 1f, _growB = 1f;
-        public float TestGrowSpeed;     // test only: grow per second, with the camera standing still
+        public float TestGrowSpeed;     // capture/test hook: growth per second with the camera parked
 
         readonly Transform _sky;
         readonly Transform _backdrop;
@@ -95,13 +95,13 @@ namespace Ghuri
             return m;
         }
 
-        /// <param name="pull">0 = kite flies free ahead, 1 = string to the kid's hand (Kite Wind)</param>
+        /// <param name="pull">0 lets the kite fly free ahead, 1 reels it in to the kid's hand (Kite Wind)</param>
         public void Tick(Vector3 cameraPos, Vector3 player, Vector3 hand, float pull, bool title)
         {
             _sky.position = cameraPos;
-            // travels with the camera, a touch of vertical parallax so jumps still read against the skyline
+            // rides with the camera, with a touch of vertical parallax so jumps still read against the skyline
             _backdrop.position = new Vector3(cameraPos.x * 0.97f, cameraPos.y - player.y * 0.35f - BackdropEyeV * _backdropH, cameraPos.z);
-            // the side strips slide outward as far as the camera has moved forward (a new run jumps back: ignored)
+            // side strips slide outward with forward camera travel; the snap back on a new run is ignored
             float dz = cameraPos.z - _lastCamZ;
             if (_haveCamZ && dz > 0f && dz < 5f) _scroll += dz * BackdropScrollPerMetre;
             _scroll += TestScrollSpeed * Time.deltaTime;
@@ -109,7 +109,7 @@ namespace Ghuri
             _lastCamZ = cameraPos.z; _haveCamZ = true;
             Shader.SetGlobalFloat(IdScroll, _scroll);
 
-            // the landmark ahead grows as you run towards it; the next district's skyline fades in through the haze
+            // grow the landmark ahead and advance any crossfade to the next district's skyline
             float grow = run * GrowPerMetre + TestGrowSpeed * Time.deltaTime;
             _growA = Mathf.Min(MaxGrow, _growA + grow);
             if (_next >= 0)
@@ -126,8 +126,8 @@ namespace Ghuri
             float t = Time.time;
             Vector3 kitePos;
             if (title)
-                // low enough to fly in the clear sky between the subtitle bar and the TAP TO RUN button
-                // (on wide screens the title column is narrow, so the kite flies off to its right instead)
+                // title screen: keep the kite in the clear sky between the subtitle bar and TAP TO RUN.
+                // On wide screens the title column is narrow, so the kite moves out to its right.
             {
                 float wide = Mathf.InverseLerp(0.95f, 1.25f, Screen.width / (float)Mathf.Max(1, Screen.height));
                 kitePos = player + new Vector3(Mathf.Lerp(-1.5f, 5.6f, wide) + Mathf.Sin(t * 0.6f) * Mathf.Lerp(1.2f, 0.6f, wide),
@@ -138,7 +138,7 @@ namespace Ghuri
             _kite.position = Vector3.Lerp(_kite.position, kitePos, title ? 1f : 0.08f);
             _kite.rotation = Quaternion.Euler(-12f + Mathf.Sin(t * 1.7f) * 6f, Mathf.Sin(t * 0.8f) * 10f, Mathf.Sin(t * 1.3f) * 14f);
 
-            // the string: from the kite down to the kid's hand, or trailing loose behind the kite
+            // string runs from the kite to the kid's hand, or trails loose when nobody is holding it
             var start = _kite.position + _kite.rotation * new Vector3(0, -0.6f, 0);
             Vector3 end = Vector3.Lerp(start + new Vector3(0.5f, -6f, -4f), hand, Mathf.Max(pull, title ? 1f : 0f));
             for (int i = 0; i < _stringPts.Length; i++)
@@ -152,14 +152,14 @@ namespace Ghuri
             _string.SetPositions(_stringPts);
         }
 
-        /// <summary>The district under the kid: starts the fade to its skyline when it changes.</summary>
+        /// <summary>Called with the district under the kid; starts a crossfade when it differs from the one shown.</summary>
         public void SetDistrict(int d)
         {
             if (d < 0 || d >= _paintings.Length || _paintings[d] == null) return;
             if (_next < 0 && d != _shown) { _next = d; _swap = 0f; _growB = 1f; Debug.Log($"[GHURI] skyline {_shown} -> {d} (grown {_growA:0.00})"); }
         }
 
-        /// <summary>A new run: back to the first district's skyline at its normal size, no fade.</summary>
+        /// <summary>New run: snap back to the first district's skyline at normal size, without a fade.</summary>
         public void ResetSkyline()
         {
             _shown = 0; _next = -1; _swap = 0f; _growA = _growB = 1f;

@@ -8,17 +8,18 @@ using UnityEngine.Rendering;
 namespace Ghuri.EditorTools
 {
     /// <summary>
-    /// For the duration of a Web build, points three URP shader references at a WebGL-safe no-op shader:
-    /// CoreCopy (render-graph copy pass, needs native render passes), StencilDitherMaskSeed (stencil LOD
-    /// cross-fade; the game has no LOD groups) and HDRDebugView (HDR output debugging). WebGL 2 supports none
-    /// of the three originals, so the player would log "shader is not supported on this GPU" for each at start.
-    /// URP still creates materials from the first two at start, so they cannot simply be removed (a null
-    /// shader logs its own error); the no-op shader keeps URP happy and is never drawn with on WebGL.
-    /// The original references are restored when the build ends, even if it fails.
+    /// Swaps three URP shader references for a no-op shader while a Web build runs, and puts them back
+    /// on Dispose, whether the build worked or not.
+    ///
+    /// The three are CoreCopy (render-graph copy pass, needs native render passes), StencilDitherMaskSeed
+    /// (stencil LOD cross-fade, and the game has no LOD groups) and HDRDebugView (HDR output debugging).
+    /// None of them run on WebGL 2, so each one logs "shader is not supported on this GPU" at startup.
+    /// Nulling them out isn't an option because URP still builds materials from the first two at start
+    /// and a null shader logs its own error. The no-op compiles and is never actually drawn with.
     /// </summary>
     sealed class WebShaderSwap : IDisposable
     {
-        // settings type (full name) -> shader property
+        // render pipeline settings type (full name, resolved by reflection) and its shader property
         static readonly (string type, string prop)[] Refs =
         {
             ("UnityEngine.Rendering.RenderGraphModule.Util.RenderGraphUtilsResources", "coreCopyPS"),
@@ -35,8 +36,8 @@ namespace Ghuri.EditorTools
             var noop = Shader.Find("Hidden/GHURI/WebNoop");
             if (noop == null) { Debug.LogWarning("[GHURI] WebNoop shader missing: URP shaders left as they are"); return; }
 
-            // the renderer assets still carry an old, unused (obsolete) copy of the HDR debug shader reference,
-            // which pulls HDRDebugView into the build on its own: swap it too (by reflection, it is obsolete API)
+            // Renderer assets still hold an obsolete copy of the HDR debug shader reference, and that alone
+            // drags HDRDebugView into the build. Swap it as well, via reflection since the API is obsolete.
             foreach (var guid in AssetDatabase.FindAssets("t:ScriptableRendererData"))
             {
                 var data = AssetDatabase.LoadAssetAtPath<ScriptableObject>(AssetDatabase.GUIDToAssetPath(guid));

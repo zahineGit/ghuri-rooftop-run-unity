@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Ghuri
 {
-    /// <summary>How the run gets harder with distance. Assets/_Project/Config/DifficultyProfile.asset.</summary>
+    /// <summary>How the run ramps up with distance. Tuned on Assets/_Project/Config/DifficultyProfile.asset.</summary>
     [CreateAssetMenu(menuName = "GHURI/Difficulty Profile", fileName = "DifficultyProfile")]
     public class DifficultyProfile : ScriptableObject
     {
@@ -39,6 +39,7 @@ namespace Ghuri
         public float sunsetDistance = 900f;
         public float nightDistance = 2000f;
 
+        // exponential approach: fast early gains that flatten out towards maxSpeed, never quite reaching it
         public float SpeedAt(float d) => startSpeed + (maxSpeed - startSpeed) * (1f - Mathf.Exp(-d / speedRampDistance));
         public float Ramp(float d, float over) => Mathf.Clamp01(d / over);
         public float GapFraction(float d) => Mathf.Lerp(gapFractionStart, gapFractionEnd, Ramp(d, gapRampDistance));

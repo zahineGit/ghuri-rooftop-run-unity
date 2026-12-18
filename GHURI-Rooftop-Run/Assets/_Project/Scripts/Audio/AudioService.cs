@@ -5,9 +5,9 @@ namespace Ghuri
     public enum Sfx { Jump, Land, Step, Slide, Token, NearMiss, Crash, Click, KiteWind, Pigeons, Lane }
 
     /// <summary>
-    /// Pooled SFX voices, a music loop and a wind/city ambience bed. Browsers only allow audio after the
-    /// first tap, so nothing plays until Unlock() is called from the first input.
-    /// (Unity Web has no audio filters, so "filtering" music on pause is a volume duck instead.)
+    /// A small pool of SFX voices, a music loop and a wind and city ambience bed. Browsers block audio until
+    /// the first user gesture, so nothing plays until Unlock() is called on the first input. Unity's Web
+    /// build has no audio filters, which is why pause and game over just duck the music volume.
     /// </summary>
     public class AudioService
     {
@@ -71,14 +71,16 @@ namespace Ghuri
         public void Play(Sfx s, float volume = 1f, float pitch = 1f)
         {
             if (!_unlocked || _muted) return;
+            // round-robin voices; a reused voice repitches whatever it's still playing, but the SFX are short enough not to matter
             var v = _voices[_next];
             _next = (_next + 1) % _voices.Length;
             v.pitch = pitch;
             v.PlayOneShot(_clips[(int)s], volume);
         }
 
-        /// <param name="musicLevel">0..1 music level (ducked on pause / game over)</param>
-        /// <param name="windLevel">ambience level (louder at night and during Kite Wind)</param>
+        /// <summary>Sets the levels the music and ambience fade towards.</summary>
+        /// <param name="musicLevel">Music level, 0 to 1. Ducked on pause and game over.</param>
+        /// <param name="windLevel">Ambience level. Rises at night and during Kite Wind.</param>
         public void SetMix(float musicLevel, float windLevel)
         {
             _musicTarget = musicLevel;

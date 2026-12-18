@@ -1,6 +1,6 @@
-// GHURI backdrop prep: removes the painted birds from the skyline painting and makes its two side
-// strips loop seamlessly, so the game can scroll the left part to the left and the right part to the
-// right while the centre (sun, mosque, minaret) stays put.
+// GHURI backdrop prep. Paints the birds out of the skyline painting and makes its two side strips tile,
+// so the game can scroll the left side left and the right side right while the centre (sun, mosque,
+// minaret) holds still. Driven by make-backdrop.ps1.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -64,8 +64,8 @@ public static class BackdropTool
 
     // ---------------------------------------------------------------- bird removal
 
-    /// Finds small dark/grey shapes (birds) inside the box by comparing against a blurred copy,
-    /// then fills them by diffusion from the surrounding sky. Returns the masked pixel count.
+    /// Picks out small shapes in the box (the birds) wherever a pixel differs from a local blur by more
+    /// than the threshold, then fills them in by diffusing the surrounding sky. Returns how many pixels it masked.
     public static int RemoveSpecks(int x0, int y0, int x1, int y1, float threshold)
     {
         int bw = x1 - x0, bh = y1 - y0;
@@ -86,7 +86,7 @@ public static class BackdropTool
                 float d = Math.Abs(R[i] - sr / n) + Math.Abs(G[i] - sg / n) + Math.Abs(B[i] - sb / n);
                 if (d > threshold) { mask[(y - y0) * bw + (x - x0)] = true; }
             }
-        // dilate twice so anti-aliased edges and soft shadows go too
+        // grow the mask a few pixels so anti-aliased edges and soft shadows go as well
         for (int pass = 0; pass < 3; pass++)
         {
             var m2 = (bool[])mask.Clone();
@@ -96,12 +96,12 @@ public static class BackdropTool
                     { m2[y * bw + x - 1] = m2[y * bw + x + 1] = m2[(y - 1) * bw + x] = m2[(y + 1) * bw + x] = true; }
             mask = m2;
         }
-        // never touch the box border: it is the boundary condition of the fill
+        // leave the box border alone, the fill uses it as its fixed boundary
         for (int y = 0; y < bh; y++) for (int x = 0; x < bw; x++)
             if (x == 0 || y == 0 || x == bw - 1 || y == bh - 1) mask[y * bw + x] = false;
         foreach (var m in mask) if (m) count++;
 
-        // initialise holes with the blur, then relax (Laplace fill)
+        // Laplace fill: repeatedly set each hole pixel to the mean of its four neighbours until it settles
         for (int it = 0; it < 900; it++)
         {
             for (int y = 1; y < bh - 1; y++)
@@ -114,7 +114,7 @@ public static class BackdropTool
                     B[i] = (B[i - 1] + B[i + 1] + B[i - W] + B[i + W]) * 0.25f;
                 }
         }
-        // a whisper of grain so the filled patch matches the painting's texture
+        // a little grain, otherwise the filled patch looks too clean next to the painted sky
         var rng = new Random(x0 * 31 + y0);
         for (int y = 1; y < bh - 1; y++)
             for (int x = 1; x < bw - 1; x++)
@@ -127,11 +127,11 @@ public static class BackdropTool
         return count;
     }
 
-    // ---------------------------------------------------------------- seamless side strips
+    // ---------------------------------------------------------------- tiling side strips
 
-    /// Rewrites columns [dst, dst+o) so they blend from the columns that naturally FOLLOW the strip's
-    /// other end (contA, contA+o) into the columns already there. The blend line follows the path of least
-    /// difference (so buildings are cut along their edges); in plain sky rows it widens into a soft crossfade.
+    /// Rewrites columns [dst, dst + o) as a blend from A, the columns at srcA that naturally continue the
+    /// strip's other end, into B, the columns at srcB. The cut follows a minimum-error seam so buildings get
+    /// split along their edges, and in plain sky rows it widens into a soft crossfade.
     static void Quilt(int dst, int srcA, int srcB, int o)
     {
         var aR = new float[H * o]; var aG = new float[H * o]; var aB = new float[H * o];
@@ -142,7 +142,7 @@ public static class BackdropTool
             s = y * W + srcB + x; bR[k] = R[s]; bG[k] = G[s]; bB[k] = B[s];
         }
 
-        // error between A (continuation) and B (current content)
+        // squared colour difference between A and B
         var e = new float[H * o];
         for (int y = 0; y < H; y++) for (int x = 0; x < o; x++)
         {
@@ -150,7 +150,7 @@ public static class BackdropTool
             float dr = aR[k] - bR[k], dg = aG[k] - bG[k], db = aB[k] - bB[k];
             e[k] = dr * dr + dg * dg + db * db;
         }
-        // row detail: how busy the row is (sky rows are smooth)
+        // how much detail each row has, smoothed over 21 rows; sky rows come out low
         var busy = new float[H];
         for (int y = 0; y < H; y++)
         {
@@ -170,7 +170,7 @@ public static class BackdropTool
             busyS[y] = s / n;
         }
 
-        // minimum-error vertical path, cut kept inside the overlap
+        // dynamic-programming seam top to bottom, kept a few pixels clear of the overlap edges
         int lo = 4, hi = o - 5;
         var cost = new float[H * o]; var from = new int[H * o];
         for (int x = 0; x < o; x++) cost[x] = (x < lo || x > hi) ? 1e12f : e[x];
@@ -193,7 +193,7 @@ public static class BackdropTool
 
         for (int y = 0; y < H; y++)
         {
-            // smooth rows: wide crossfade centred in the overlap; busy rows: tight cut on the seam
+            // smooth rows get a wide crossfade centred in the overlap, busy rows a tight cut along the seam
             float smooth = Math.Max(0f, Math.Min(1f, (6f - busyS[y]) / 4f));
             float c = seam[y] + (o * 0.5f - seam[y]) * smooth;
             float f = 2.5f + (o * 0.5f - 2.5f) * smooth;
@@ -211,8 +211,8 @@ public static class BackdropTool
         }
     }
 
-    /// Left strip loops over [0, splitL - o); right strip over [splitR + o, W). Columns between each split
-    /// and its strip stay untouched: that is where the game crossfades the still centre into the moving sides.
+    /// The left strip tiles over [0, splitL - o) and the right over [splitR + o, W). Columns between a split
+    /// and its strip are left as painted, since that's where the shader crossfades the still centre into the moving sides.
     public static string Run(string src, string dst, float splitL, float splitR, int o, string boxes)
     {
         Load(src);
@@ -225,8 +225,8 @@ public static class BackdropTool
         int sl = (int)Math.Round(splitL * W), sr = (int)Math.Round(splitR * W);
         int bL = sl - o;          // left strip end
         int aR = sr + o;          // right strip start
-        Quilt(0, bL, 0, o);            // left: first columns start as what follows column bL-1, end as themselves
-        Quilt(W - o, W - o, aR - o, o);  // right: last columns start as themselves, end as what leads into column aR
+        Quilt(0, bL, 0, o);            // left: the first columns pick up where column bL-1 leaves off, then become themselves
+        Quilt(W - o, W - o, aR - o, o);  // right: the last columns start as themselves and end leading into column aR
         Save(dst);
         log += "W=" + W + " H=" + H + " splitL=" + sl + " splitR=" + sr + " stripLEnd=" + bL + " stripRStart=" + aR;
         return log;

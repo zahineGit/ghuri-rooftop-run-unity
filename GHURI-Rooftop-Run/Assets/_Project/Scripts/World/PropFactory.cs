@@ -3,9 +3,8 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Wraps an imported Tripo model so it is ready for the track: one material, base centred on the pivot,
-    /// scaled to a target height in metres, plus a soft contact shadow. Used only while pools prewarm,
-    /// so a run makes no Instantiate calls.
+    /// Turns an imported Tripo model into a track-ready prop: one material, base centred on the pivot, scaled
+    /// to a target height in metres, with a soft blob shadow. Only called while pools prewarm.
     /// </summary>
     public static class PropFactory
     {
@@ -36,8 +35,8 @@ namespace Ghuri
             if (!any || b.size.y < 1e-4f) return root;
 
             float s = height / b.size.y;
-            if (maxFootprint > 0f) s = Mathf.Min(s, maxFootprint / Mathf.Max(b.size.x, b.size.z));
-            // bounds are in world space with root at the parent's origin; move the base centre to the pivot
+            if (maxFootprint > 0f) s = Mathf.Min(s, maxFootprint / Mathf.Max(b.size.x, b.size.z));   // squat, wide models get capped by footprint instead of height
+            // renderer bounds are world space (root still sits at the parent's origin); shift the base centre onto the pivot
             var local = root.InverseTransformPoint(new Vector3(b.center.x, b.min.y, b.center.z));
             inst.transform.localScale *= s;
             inst.transform.localPosition = -local * s;

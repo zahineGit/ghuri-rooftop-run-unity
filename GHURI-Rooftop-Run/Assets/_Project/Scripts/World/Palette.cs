@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Ghuri
 {
-    /// <summary>The GHURI colour palette (sRGB). Vertex colours are converted to linear when meshes are built.</summary>
+    /// <summary>GHURI's colours, authored in sRGB. MeshBuilder converts vertex colours to linear when it builds.</summary>
     public static class Palette
     {
         public static Color Hex(string hex)
@@ -11,7 +11,7 @@ namespace Ghuri
             return c;
         }
 
-        // Brand palette (design doc section 5)
+        // core palette from the design doc (section 5)
         public static readonly Color DuskGold    = Hex("#F6B26B");
         public static readonly Color BrickOrange = Hex("#E07A4F");
         public static readonly Color SunsetPink  = Hex("#D2556E");

@@ -10,11 +10,13 @@ using UnityEngine.Rendering.Universal;
 namespace Ghuri.EditorTools
 {
     /// <summary>
-    /// One-click project setup and builds.
-    ///   GHURI > Setup Project       creates materials, config assets, the Main scene and player settings
-    ///   GHURI > Build Web (release) Web build into ../builds/web
-    ///   GHURI > Build Web (dev)     development build with the FPS counter
-    /// Batch mode: Unity -batchmode -projectPath unity -executeMethod Ghuri.EditorTools.GhuriSetup.SetupAndBuildWeb -quit
+    /// Sets the project up from code and makes the builds, so a fresh clone needs one menu click.
+    ///   GHURI > Setup Project             materials, config assets, the Main scene, render and player settings
+    ///   GHURI > Build Web (release)       into ../builds/web
+    ///   GHURI > Build Web (development)   into ../builds/web-dev, with the FPS counter
+    ///   GHURI > Build Windows (test)      development exe into ../builds/windows
+    /// From the command line:
+    ///   Unity -batchmode -projectPath &lt;project folder&gt; -executeMethod Ghuri.EditorTools.GhuriSetup.SetupAndBuildWeb -quit
     /// </summary>
     public static class GhuriSetup
     {
@@ -36,7 +38,7 @@ namespace Ghuri.EditorTools
             var sil = Mat("Silhouette", "GHURI/Silhouette", null);
             var fxSoft = Mat("FxSoft", "GHURI/Fx", m => m.SetFloat("_Soft", 1));
             var fxSolid = Mat("FxSolid", "GHURI/Fx", m => m.SetFloat("_Soft", 0));
-            // additive glow (Kite Wind ribbons and wisps): Blend SrcAlpha One
+            // the Kite Wind ribbons and wisps blend additively (SrcAlpha One)
             var fxGlow = Mat("FxGlow", "GHURI/Fx", m => { m.SetFloat("_Soft", 1); m.SetFloat("_Add", 1); m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One); });
             var fxRibbon = Mat("FxRibbon", "GHURI/Fx", m => { m.SetFloat("_Soft", 0); m.SetFloat("_Ribbon", 1); m.SetFloat("_Add", 1); m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One); });
             foreach (var m in new[] { world, sway, emissive, sky, sil, fxSoft, fxSolid, fxGlow, fxRibbon }) m.enableInstancing = false;
@@ -117,8 +119,8 @@ namespace Ghuri.EditorTools
             var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
             if (urp == null) throw new System.Exception("[GHURI] Assets/Settings/Mobile_RPAsset.asset is missing");
 
-            // mobile settings with the sunset look: one shadowed sun (1 cascade, 30 m), HDR for bloom,
-            // no extra lights, no depth/opaque copies. Shadows and post switch off on the Low quality tier.
+            // Mobile budget: one shadowed sun (1 cascade, 30 m), HDR for the bloom, no additional lights
+            // and no depth or opaque texture copies. The Low quality tier turns shadows and post off.
             urp.renderScale = 1f;
             urp.msaaSampleCount = 2;
             urp.supportsHDR = true;
@@ -142,7 +144,7 @@ namespace Ghuri.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(urp);
 
-            // the renderer: post-processing on (bloom, grade, vignette), no depth priming
+            // no depth priming or depth copy on the renderer; nothing in the game reads scene depth
             var rdSo = new SerializedObject(AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/Settings/Mobile_Renderer.asset"));
             SetIntProp(rdSo, "m_DepthPrimingMode", 0);
             SetIntProp(rdSo, "m_CopyDepthMode", 0);
@@ -192,7 +194,7 @@ namespace Ghuri.EditorTools
             PlayerSettings.SetManagedStrippingLevel(web, ManagedStrippingLevel.High);
             PlayerSettings.SetIl2CppCodeGeneration(web, Il2CppCodeGeneration.OptimizeSize);
             PlayerSettings.SetApiCompatibilityLevel(web, ApiCompatibilityLevel.NET_Standard);
-            // Gzip + decompression fallback works on any host (itch.io, GitHub Pages) without server setup
+            // Gzip with the decompression fallback runs on any static host (itch.io, GitHub Pages) with no server config
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
@@ -203,7 +205,7 @@ namespace Ghuri.EditorTools
             PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
             PlayerSettings.WebGL.template = "PROJECT:GHURI";
 
-            // desktop/mobile native targets get sensible defaults too
+            // for native builds: rotate freely, except upside-down portrait
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = true;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
@@ -246,6 +248,25 @@ namespace Ghuri.EditorTools
             Report(BuildPipeline.BuildPlayer(opts));
         }
 
+        // like the test build minus the development overlay, for clean screenshots
+        public static void BuildWindowsRelease()
+        {
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = Path.GetFullPath("../builds/windows-release/GHURI.exe"),
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None,
+            };
+            Report(BuildPipeline.BuildPlayer(opts));
+        }
+
+        public static void SetupAndBuildWindowsRelease()
+        {
+            Setup();
+            BuildWindowsRelease();
+        }
+
         public static void BuildWeb(bool dev)
         {
             var opts = new BuildPlayerOptions
@@ -255,8 +276,8 @@ namespace Ghuri.EditorTools
                 target = BuildTarget.WebGL,
                 options = dev ? BuildOptions.Development : BuildOptions.None,
             };
-            // three URP shaders that WebGL 2 cannot run would each log "not supported" in the browser console:
-            // stand in a WebGL-safe no-op shader for this build only, then put the originals back
+            // Three URP shaders can't run on WebGL 2 and would each log "not supported" in the browser.
+            // Swap in a no-op for this build only; Dispose restores the originals.
             using (new WebShaderSwap())
                 Report(BuildPipeline.BuildPlayer(opts));
         }
@@ -268,21 +289,21 @@ namespace Ghuri.EditorTools
             if (Application.isBatchMode && s.result != BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
-        /// <summary>Batch mode entry: setup then release Web build.</summary>
+        /// <summary>Batch mode entry point: setup, then a release Web build.</summary>
         public static void SetupAndBuildWeb()
         {
             Setup();
             BuildWeb(false);
         }
 
-        /// <summary>Batch mode entry: setup then the Windows test build (used for screenshots and FPS checks).</summary>
+        /// <summary>Batch mode entry point: setup, then the Windows test build used for screenshots and FPS checks.</summary>
         public static void SetupAndBuildWindows()
         {
             Setup();
             BuildWindows();
         }
 
-        /// <summary>Batch mode entry: setup only.</summary>
+        /// <summary>Batch mode entry point: setup only.</summary>
         public static void SetupOnly() => Setup();
     }
 }

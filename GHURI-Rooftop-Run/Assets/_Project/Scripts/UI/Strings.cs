@@ -3,9 +3,9 @@ namespace Ghuri
     public enum Lang { English, Bangla }
 
     /// <summary>
-    /// Every UI string, in English and Bangla columns. The UI shows English for now: Unity's built-in
-    /// text cannot shape Bangla conjuncts correctly, so the Bangla logo is an image. Switching
-    /// Current to Lang.Bangla needs a Bangla-capable font and a shaping text renderer (see README, "Next").
+    /// All UI text, with English and Bangla side by side. Only English is shown for now because
+    /// Unity's built-in Text can't shape Bangla conjuncts, which is why the Bangla logo is an image.
+    /// Turning Bangla on needs a font that covers it plus a shaping text renderer. See "Next" in the README.
     /// </summary>
     public static class Strings
     {

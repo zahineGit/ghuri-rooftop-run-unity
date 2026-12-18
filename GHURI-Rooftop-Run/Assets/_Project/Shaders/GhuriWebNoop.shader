@@ -1,5 +1,5 @@
-﻿// A do-nothing shader that compiles everywhere, WebGL 2 included. Stands in for three URP shaders WebGL
-// cannot run during Web builds (see Editor/WebShaderSwap.cs); nothing ever draws with it on the web.
+﻿// Empty shader that compiles on every target, WebGL 2 included. During Web builds it temporarily replaces
+// three URP shaders that WebGL can't compile (see Editor/WebShaderSwap.cs). Nothing draws with it.
 Shader "Hidden/GHURI/WebNoop"
 {
     SubShader

@@ -6,9 +6,9 @@ using UnityEngine;
 namespace Ghuri.EditorTools
 {
     /// <summary>
-    /// Imports the generated art (Gemini concepts -> Tripo models -> Mixamo rig) with mobile-friendly settings,
-    /// builds the kid's Animator controller and the textured materials, and fills GameAssets.
-    /// Called from GHURI > Setup Project.
+    /// Art import step of GHURI > Setup Project. Applies mobile-friendly import settings to the generated art
+    /// (Gemini concepts, modelled in Tripo, rigged in Mixamo), builds the kid's Animator controller and the
+    /// textured materials, and wires it all into GameAssets.
     /// </summary>
     public static class GhuriArt
     {
@@ -16,7 +16,7 @@ namespace Ghuri.EditorTools
         const string Mats = "Assets/_Project/Materials";
         const string ControllerPath = "Assets/_Project/Config/Kid.controller";
 
-        // animation file -> state name, loops, bake vertical root motion into the pose
+        // clip file, Animator state name, looping, and whether root height gets baked into the pose
         static readonly (string file, string state, bool loop, bool bakeY)[] Clips =
         {
             ("idle", "Idle", true, true),
@@ -48,68 +48,16 @@ namespace Ghuri.EditorTools
             Tex($"{Art}/Textures/graffiti_ghuri.png", 512, false, true);
             Tex($"{Art}/Textures/grime_atlas.png", 1024, false, true);
 
-            // ---- the kid: humanoid avatar from the Mixamo rig, then every clip retargeted onto it
+            // ---- the kid: build a humanoid avatar from the Mixamo rig and retarget every clip onto it
             string kidPath = $"{Art}/Kid/ghuri-kid.fbx";
-            var mi = Model(kidPath);
-            mi.animationType = ModelImporterAnimationType.Human;
-            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            mi.importAnimation = false;
-            mi.optimizeGameObjects = false;
-            mi.SaveAndReimport();
-            var avatar = AssetDatabase.LoadAllAssetsAtPath(kidPath).OfType<Avatar>().FirstOrDefault();
-            if (avatar == null || !avatar.isHuman) Debug.LogError("[GHURI] kid avatar is not humanoid");
-
-            foreach (var c in Clips)
+            if (System.IO.File.Exists(kidPath)) ImportKid(a, kidPath);
+            else
             {
-                string path = $"{Art}/Kid/kid@{c.file}.fbx";
-                var ai = Model(path);
-                ai.animationType = ModelImporterAnimationType.Human;
-                ai.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-                ai.sourceAvatar = avatar;
-                ai.importAnimation = true;
-                ai.animationCompression = ModelImporterAnimationCompression.Optimal;
-                var clips = ai.defaultClipAnimations;
-                foreach (var ca in clips)
-                {
-                    ca.name = c.state;
-                    ca.loopTime = c.loop;
-                    ca.loopPose = c.loop;
-                    ca.lockRootRotation = true;
-                    ca.keepOriginalOrientation = true;
-                    ca.lockRootHeightY = c.bakeY;
-                    ca.keepOriginalPositionY = true;
-                    ca.lockRootPositionXZ = false;   // forward motion is stripped: the game moves the kid
-                    ca.keepOriginalPositionXZ = true;
-                }
-                ai.clipAnimations = clips;
-                ai.SaveAndReimport();
+                // the Mixamo files are not in the public repo; everything else still sets up
+                Debug.LogWarning("[GHURI] no rigged kid in Art/Kid, so the kid is skipped. See docs/MIXAMO_SETUP.md");
+                a.kidModel = null;
+                a.kidController = null;
             }
-
-            AssetDatabase.DeleteAsset(ControllerPath);
-            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
-            var sm = ctrl.layers[0].stateMachine;
-            foreach (var c in Clips)
-            {
-                var clip = AssetDatabase.LoadAllAssetsAtPath($"{Art}/Kid/kid@{c.file}.fbx").OfType<AnimationClip>()
-                    .FirstOrDefault(x => !x.name.StartsWith("__preview__"));
-                var st = sm.AddState(c.state);
-                st.motion = clip;
-                st.writeDefaultValues = true;
-                if (c.state == "Idle") sm.defaultState = st;
-                if (clip == null) Debug.LogError("[GHURI] missing clip " + c.file);
-                else Debug.Log($"[GHURI] clip {c.state} length={clip.length:0.00}s");
-                if (c.state == "WallRun")
-                {
-                    // the same wall run, mirrored, for walls on the other side
-                    var m = sm.AddState("WallRunM");
-                    m.motion = clip;
-                    m.mirror = true;
-                    m.writeDefaultValues = true;
-                }
-            }
-
-            a.kidModel = AssetDatabase.LoadAssetAtPath<GameObject>(kidPath);
-            a.kidController = ctrl;
             a.kidMaterial = Lit("Kid", $"{Art}/Kid/kid_basecolor.png", m => m.SetFloat("_Rim", 0.55f));
 
             // ---- props
@@ -125,7 +73,7 @@ namespace Ghuri.EditorTools
             a.bucketModel = Prop("buckets"); a.bucketMat = a.bucketModel ? PropMat("buckets") : null;
             a.antennaModel = Prop("antenna"); a.antennaMat = a.antennaModel ? PropMat("antenna") : null;
 
-            // ---- rooftop kit: every surface gets its relief map, sun sheen and macro breakup
+            // ---- rooftop kit surfaces, each with its own normal map, sheen and macro variation
             a.floorMats = new[]
             {
                 Surface("Floor_Concrete", "roof_concrete", 1.0f, 0.22f, 14f, 0.7f, m => m.SetColor("_Tint", new Color(1.04f, 0.98f, 0.94f))),
@@ -164,8 +112,8 @@ namespace Ghuri.EditorTools
         static readonly string[] Skylines = { "skyline_backdrop", "skyline_oldtown", "skyline_market" };   // by district
 
         /// <summary>
-        /// Links the district skylines into GameAssets if they are missing, so an open Editor picks up new
-        /// paintings on its next recompile without a full Setup Project. Does nothing once they are linked.
+        /// Hooks any missing district skylines into GameAssets after a recompile, so new paintings show up
+        /// without rerunning Setup Project. A no-op once everything is linked.
         /// </summary>
         [InitializeOnLoadMethod]
         static void LinkSkylinesOnLoad()
@@ -193,7 +141,7 @@ namespace Ghuri.EditorTools
             Relief(m, $"{Art}/Textures/facade_nrm.png", 0.9f, 0.12f, 12f, 0f);
         }
 
-        /// <summary>A kit surface: seamless albedo + generated normal map, with sheen and macro variation.</summary>
+        /// <summary>Kit surface material from a tiling albedo and its generated normal map, with sheen and macro variation.</summary>
         static Material Surface(string name, string set, float bump, float spec, float gloss, float macro, System.Action<Material> init)
             => Lit(name, $"{Art}/Textures/{set}_tile.png", m =>
             {
@@ -222,11 +170,76 @@ namespace Ghuri.EditorTools
             ti.wrapMode = TextureWrapMode.Repeat;
             ti.filterMode = FilterMode.Bilinear;
             ti.anisoLevel = 2;
-            // crunched DXT: several times smaller to download (the web build has to load fast on phones)
+            // crunch keeps the web download small, which matters on phone connections
             ti.textureCompression = TextureImporterCompression.Compressed;
             ti.crunchedCompression = true;
             ti.compressionQuality = 60;
             ti.SaveAndReimport();
+        }
+
+        static void ImportKid(GameAssets a, string kidPath)
+        {
+            var mi = Model(kidPath);
+            mi.animationType = ModelImporterAnimationType.Human;
+            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            mi.importAnimation = false;
+            mi.optimizeGameObjects = false;
+            mi.SaveAndReimport();
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(kidPath).OfType<Avatar>().FirstOrDefault();
+            if (avatar == null || !avatar.isHuman) Debug.LogError("[GHURI] kid avatar is not humanoid");
+
+            foreach (var c in Clips)
+            {
+                string path = $"{Art}/Kid/kid@{c.file}.fbx";
+                if (!System.IO.File.Exists(path)) continue;   // reported as a missing clip below
+                var ai = Model(path);
+                ai.animationType = ModelImporterAnimationType.Human;
+                ai.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                ai.sourceAvatar = avatar;
+                ai.importAnimation = true;
+                ai.animationCompression = ModelImporterAnimationCompression.Optimal;
+                var clips = ai.defaultClipAnimations;
+                foreach (var ca in clips)
+                {
+                    ca.name = c.state;
+                    ca.loopTime = c.loop;
+                    ca.loopPose = c.loop;
+                    ca.lockRootRotation = true;
+                    ca.keepOriginalOrientation = true;
+                    ca.lockRootHeightY = c.bakeY;
+                    ca.keepOriginalPositionY = true;
+                    ca.lockRootPositionXZ = false;   // the game moves the kid forward itself
+                    ca.keepOriginalPositionXZ = true;
+                }
+                ai.clipAnimations = clips;
+                ai.SaveAndReimport();
+            }
+
+            AssetDatabase.DeleteAsset(ControllerPath);
+            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            var sm = ctrl.layers[0].stateMachine;
+            foreach (var c in Clips)
+            {
+                var clip = AssetDatabase.LoadAllAssetsAtPath($"{Art}/Kid/kid@{c.file}.fbx").OfType<AnimationClip>()
+                    .FirstOrDefault(x => !x.name.StartsWith("__preview__"));
+                var st = sm.AddState(c.state);
+                st.motion = clip;
+                st.writeDefaultValues = true;
+                if (c.state == "Idle") sm.defaultState = st;
+                if (clip == null) Debug.LogError("[GHURI] missing clip " + c.file);
+                else Debug.Log($"[GHURI] clip {c.state} length={clip.length:0.00}s");
+                if (c.state == "WallRun")
+                {
+                    // mirrored copy for walls on the other side, saves a second clip
+                    var m = sm.AddState("WallRunM");
+                    m.motion = clip;
+                    m.mirror = true;
+                    m.writeDefaultValues = true;
+                }
+            }
+
+            a.kidModel = AssetDatabase.LoadAssetAtPath<GameObject>(kidPath);
+            a.kidController = ctrl;
         }
 
         static ModelImporter Model(string path)
@@ -257,7 +270,7 @@ namespace Ghuri.EditorTools
             ti.wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             ti.filterMode = FilterMode.Bilinear;
             ti.anisoLevel = repeat ? 2 : 1;
-            // crunched DXT: several times smaller to download (the web build has to load fast on phones)
+            // crunched DXT is several times smaller to download than plain DXT
             ti.textureCompression = TextureImporterCompression.Compressed;
             ti.crunchedCompression = true;
             ti.compressionQuality = 60;

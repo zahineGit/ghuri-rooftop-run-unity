@@ -5,11 +5,11 @@ using UnityEngine.Rendering.Universal;
 namespace Ghuri
 {
     /// <summary>
-    /// Keeps the frame rate up on any device: measures real frame time and lowers the URP render scale
-    /// when the device can't hold ~58 FPS, raising it again when there is headroom.
-    /// The Quality toggle sets the start and the ceiling: High = full resolution, 2x MSAA, shadows, glow;
-    /// Low = 80% resolution, no MSAA, shadows or glow; Auto (default) = medium: 85% resolution, no MSAA, glow,
-    /// shadows on desktop only, and it climbs to full resolution when the device has headroom.
+    /// Dynamic quality. Watches real frame times and sheds MSAA, shadows and then render scale when the
+    /// device keeps missing 60 FPS, and creeps the resolution back up once there's headroom again.
+    /// The Quality toggle sets the starting point and the ceiling. High is full resolution with 2x MSAA, shadows
+    /// and glow. Low is 80% resolution with no MSAA, shadows or glow. Auto, the default, starts at 85% with glow,
+    /// shadows on desktop only, and can climb to full resolution.
     /// </summary>
     public class PerfGovernor
     {
@@ -53,8 +53,8 @@ namespace Ghuri
             if (_acc < 0.5f) return;
             Fps = Mathf.RoundToInt(_frames / _acc);
             float avgMs = _acc / _frames * 1000f;
-            // a window only counts as slow when most of its frames were slow: one hitch (loading,
-            // a GC, a screenshot) must never cost the player shadows or resolution
+            // Judge half-second windows, and only call one slow if most of its frames were. A single hitch
+            // from loading, a GC or a screenshot shouldn't cost the player shadows or resolution.
             bool slow = _slowFrames > _frames * 0.6f;
             _acc = 0; _frames = 0; _slowFrames = 0;
             if (!measuring || _urp == null) return;
@@ -64,7 +64,8 @@ namespace Ghuri
             {
                 _badWindows = 0;
                 _goodTime = 0;
-                // on a struggling device: MSAA goes first, then shadows, then resolution
+                // two slow windows in a row: drop the thing that costs least visually first,
+                // so MSAA goes, then shadows, and only then resolution
                 if (_urp.msaaSampleCount > 1) _urp.msaaSampleCount = 1;
                 else if (Fx != null && Fx.Shadows) Fx.SetShadows(false);
                 else if (_scale > MinScale)
@@ -75,6 +76,7 @@ namespace Ghuri
             }
             else if (avgMs < 16.9f)
             {
+                // step back up slowly, after 4 s of steady 60, so we don't oscillate
                 _goodTime += 0.5f;
                 if (_goodTime >= 4f && _scale < _maxScale)
                 {

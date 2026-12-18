@@ -1,11 +1,11 @@
-# Builds the game-ready rooftop textures from the generated art in art/concepts:
-# seamless albedo, normal maps and the cut-out graffiti decal, into the Unity project's Art/Textures.
+# Turns the generated art in art/concepts into game-ready textures in the Unity project's Art/Textures:
+# tiling albedo, normal maps, the cut-out graffiti decal and the grime atlas.
 $ErrorActionPreference = 'Stop'
 Add-Type -Path "$PSScriptRoot\TexTool.cs" -ReferencedAssemblies System.Drawing
 $src = Join-Path $PSScriptRoot '..\art\concepts' | Resolve-Path
 $dst = Join-Path $PSScriptRoot '..\GHURI-Rooftop-Run\Assets\_Project\Art\Textures' | Resolve-Path
 
-# name, source file, seamless vertically too, normal strength, blur radius
+# name, source file, tile vertically as well, normal strength, height blur radius
 $tiles = @(
     @('roof_concrete',   'tex-roof-concrete.jpg', $true,  5.0, 2),
     @('floor_terrazzo',  'floor-terrazzo.png',    $true,  3.0, 1),
@@ -20,7 +20,7 @@ foreach ($t in $tiles) {
     [TexTool]::Normal($albedo, "$dst\$($t[0])_nrm.png", 512, $t[3], $t[4])
     "made $($t[0])"
 }
-# the facade only tiles left-right (floors stack by UV), so only its normal map is new
+# facade.png is used as is (it only repeats sideways, floors stack via UVs), so it just needs a normal map
 [TexTool]::Normal("$dst\facade.png", "$dst\facade_nrm.png", 512, 5.0, 2)
 [TexTool]::Decal("$src\ghuri-graffiti.png", "$dst\graffiti_ghuri.png", 512, 0.07, 0.22)
 [TexTool]::Grime("$dst\grime_atlas.png", 1024)

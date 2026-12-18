@@ -1,12 +1,42 @@
 # GHURI – Rooftop Run
 
-A 3D endless runner for the browser, set on the rooftops of Old Dhaka at sunset. A kid chases a runaway kite across the rooftops: running, vaulting walls, climbing ledges, wall-running across wide gaps and riding the Kite Wind.
+**A 3D parkour endless runner across the rooftops of Old Dhaka at sunset.** A kid chases a runaway kite (*ghuri* in Bangla) from roof to roof: vaulting walls, climbing ledges, wall-running across gaps and riding the Kite Wind.
 
-Built with **Unity 6 (6000.3.28f1) + URP**, for **WebGL** on iPhone, Android, Windows and Mac, targeting 60 FPS.
+**▶ [Play it in your browser](https://zahinegit.github.io/ghuri-rooftop-run/)** (phone or desktop, no install)
 
-**Play it:** https://zahinegit.github.io/ghuri-rooftop-run/
+![Kite Wind over the rooftops](docs/media/hero-kite-wind.jpg)
 
-Images and models are stored with **Git LFS**: install it (`git lfs install`) before cloning, or use GitHub Desktop, which includes it.
+| | |
+|---|---|
+| **Engine** | Unity 6 (6000.3.28f1), Universal Render Pipeline |
+| **Platform** | WebGL: iPhone, Android, Windows, Mac browsers, portrait and landscape |
+| **Target** | 60 FPS, 13 MB download |
+| **Code** | 31 C# scripts, 5 editor scripts and 8 custom shaders, about 7,700 lines |
+| **Role** | Solo project: game design, art direction, programming |
+
+## Highlights
+
+- **Six moves** on top of lane running: jump, slide, a one-hand vault over low walls, a pull-up onto higher roofs, a wall run along building walls across gaps too wide to jump, and a landing roll after big drops.
+- **An endless city that doesn't repeat:** 12 rooftop types in 3 districts, picked by rules, each dressed with its own prop groups, weathering, laundry and graffiti.
+- **A living skyline:** the sides of the painted backdrop scroll outward with your speed, the landmark ahead slowly grows, each district has its own skyline, and flocks of pigeons circle overhead.
+- **Feel first:** coyote time, input buffering, a brace window for late jumps at ledges, a camera that frames each move, and a first run tuned so every new player gets past the first 20 seconds.
+- **Built for phones:** custom lightweight shaders, pooling with no allocations during a run, and a governor that trades shadows, glow and resolution for frame rate only when the device keeps struggling.
+
+## Screenshots
+
+![Running through the residential district](docs/media/gameplay.jpg)
+
+| Wall run, left and right walls · Vault · Landing roll |
+|---|
+| ![Parkour moves](docs/media/parkour.jpg) |
+
+| Three districts: residential, old town, market |
+|---|
+| ![Districts](docs/media/districts.jpg) |
+
+| Portrait on phones | Title screen |
+|---|---|
+| ![Portrait](docs/media/mobile.jpg) | ![Title](docs/media/title.jpg) |
 
 ## Controls
 
@@ -18,96 +48,83 @@ Images and models are stored with **Git LFS**: install it (`git lfs install`) be
 | Glide (during Kite Wind, in the air) | Hold jump | Hold Space |
 | Pause | Pause button | Esc or P |
 
-## Gameplay
+## How it works
 
-- **Parkour moves:** jump, slide, a one-hand vault over low walls, a pull-up onto higher roofs, a wall run along building walls across gaps too wide to jump, and a forward roll after big drops. A late jump at a ledge still climbs (a short brace window), and roofs after a climb or wall run always start clear.
-- **Kite Wind:** a power-up that lets the kid glide, shown with spiralling ribbons, wind wisps, sparks and a burst when it starts.
-- **Endless, never the same:** 20 m rooftop sections are picked by rules from 12 roof types in 3 districts (residential terrazzo, old-town brick and terracotta, market with iron railings). The district changes every 8–14 roofs, the same roof type never repeats within 4, and each roof gets its own prop groups (water corner, storage, sitting area, utility, garden), weathering layout, laundry and graffiti.
-- **Fair difficulty:** gap widths follow the running speed, obstacles stay visible far enough ahead at top speed, and on-screen hints introduce each parkour move.
+### The endless track
+The track is built from 20 m rooftop sections. `TrackGenerator` picks each one from 12 roof types in 3 districts: residential terrazzo, old-town brick and terracotta, and a market with iron railings.
 
-## Art pipeline
+- **Rules keep it fresh.** The district changes every 8–14 roofs, sometimes borrowing a roof from the next district so the change feels gradual. The same roof type never comes back within 4 roofs.
+- **Rules keep it fair.** Gap widths follow the running speed, so a gap is never impossible early or trivial late. Obstacles stay visible far enough ahead at top speed. The roof after a climb or a wall run always starts clear.
+- **Dressing is layered.** Each roof gets prop groups (water corner, storage, sitting area, utility, garden) placed where they frame the screen edges, a transparent weathering layer (moss, damp stains, dirt, algae) in one of 8 layouts, laundry lines and graffiti.
 
-- **Concept and textures:** style frame, prop concepts, skyline backdrop and surface textures made with Gemini and Tripo's image tool. `tools/make-textures.ps1` and `tools/TexTool.cs` make them tile seamlessly and generate normal maps and the grime atlas.
-- **3D models:** the kid and all props (water tanks, satellite dish, drums, plants, stairs, crates, bench, buckets, TV antenna) were generated in Tripo from those concepts.
-- **Animation:** the kid was rigged in Mixamo, with 11 Mixamo animations (run, jump, slide, vault, climb, wall run, roll, fall, stumble, crash, idle). Each move plays only the part of its clip that fits, timed to the move.
-- **Rendering:** custom URP shaders with normal maps, a low sunset sun with soft shadows, sheen, corner darkening, large-scale floor variation and a transparent grime layer (moss, damp stains, dirt, algae). Bloom, warm colour grading and a vignette on top.
+### Parkour
+`PlayerController` runs its own lane-and-box collision with no physics engine, which keeps it exact and cheap. Every move is a small state with its own timing:
 
-## Restoring the kid
+- **Vault:** the kid takes off early, plants a hand on the wall top at the highest point and swings over.
+- **Climb:** reaching a ledge without jumping gives a 0.14 s brace, so a slightly late tap still climbs. The pull-up gets quicker at speed.
+- **Wall run:** each frame the body is placed so the foot nearest the wall touches the wall face. The run ends with a kick-off into the next roof.
+- **Animation:** `KidRig` plays only the part of each Mixamo clip that fits the move, stretched to the move's real duration.
 
-The rigged kid and its animations are **not in this repository**: Mixamo's terms don't allow sharing the raw files. The kid's Tripo texture (`kid_basecolor.png`) is included. To restore it:
+### Rendering
+- **Custom URP shaders:** normal-mapped surfaces with a low sunset sun, soft shadows, sheen, corner darkening and large-scale floor variation, plus decals, sky, skyline backdrop and additive effects.
+- **Post-processing:** bloom, warm colour grading and a vignette.
+- **Web-safe:** a build step swaps out three URP shaders that WebGL can't compile, so the browser console stays clean.
 
-1. Upload the Tripo kid model to [Mixamo](https://www.mixamo.com) and let it auto-rig. Download it as FBX (with skin) and save it as `GHURI-Rooftop-Run/Assets/_Project/Art/Kid/ghuri-kid.fbx`.
-2. On that character, download these animations as FBX **without skin**, In Place where offered, into the same folder:
-
-   | File | Mixamo animation |
-   |---|---|
-   | `kid@run.fbx` | Sprint |
-   | `kid@jump.fbx` | Unarmed Jump Running |
-   | `kid@slide.fbx` | Running Slide |
-   | `kid@crash.fbx` | Fall Flat |
-   | `kid@stumble.fbx` | Hit To Side Of Body |
-   | `kid@fall.fbx` | Falling Idle |
-   | `kid@land-roll.fbx` | Falling To Roll |
-   | `kid@vault.fbx` | Jumping |
-   | `kid@idle.fbx` | Happy Idle |
-   | `kid@climb.fbx` | Climbing |
-   | `kid@wallrun.fbx` | Wall Run |
-
-3. Run **GHURI → Setup Project**.
-
-## Building
-
-1. Unity 6000.3.28f1 with the **Web Build Support** module.
-2. Open `GHURI-Rooftop-Run/` and run **GHURI → Setup Project** once. It imports the art, creates the materials and the kid's animator, builds the Main scene and sets the player settings.
-3. Run **GHURI → Build Web (release)**. The output goes to `builds/web/`.
-
-Command-line build:
-
-```powershell
-& "C:\Program Files\Unity\Hub\Editor\6000.3.28f1\Editor\Unity.exe" -batchmode -projectPath D:\ghuri\GHURI-Rooftop-Run -buildTarget WebGL -executeMethod Ghuri.EditorTools.GhuriSetup.SetupAndBuildWeb -quit -logFile D:\ghuri\logs\web.log
-```
-
-The build uses Gzip with decompression fallback, so it runs from any static host (GitHub Pages, itch.io, Netlify). To test it locally, serve `builds/web/` over HTTP:
-
-```powershell
-python -m http.server 8080 --directory D:\ghuri\builds\web
-```
-
-The Main scene holds a single `GHURI` object on purpose: the rooftops, kid, props, camera and HUD are all built from code when the game starts.
-
-## Architecture
+### Code layout
 
 | Folder | What it does |
 |---|---|
 | `Core/` | `GameBootstrap` (state machine: Title → Run → Pause → Crashing → GameOver, floating origin every 200 m), `GameAssets`, `PerfGovernor` (adaptive quality) |
-| `Config/` | `RunnerConfig` and `DifficultyProfile` ScriptableObjects for all tuning values |
-| `World/` | `TrackGenerator` (roof sections, lanes, gaps, ledges, wall-run gaps, district rules), `ChunkLibrary`, `Kit` and `PropFactory` (modular roofs, walls, building fronts, prop groups), `GrimeMesh` (weathering layer), `PoolService`, `DayCycle`, `Environment` (sky, skyline, runaway kite) |
-| `Player/` | `PlayerController` (lanes, jump with coyote time and buffering, slide, vault, climb, wall run, roll, glide, lane-based collision), `KidRig` (Mixamo animator driver) |
+| `Config/` | `RunnerConfig` and `DifficultyProfile` ScriptableObjects for the tuning values |
+| `World/` | `TrackGenerator`, `ChunkLibrary`, `Kit` and `PropFactory` (modular roofs, walls, building fronts, prop groups), `GrimeMesh`, `SkyBirds`, `Environment`, `DayCycle`, `PoolService` |
+| `Player/` | `PlayerController` (movement, parkour, collision), `KidRig` (animation driver) |
 | `Input/` | `InputRouter` (swipes, taps, holds, touch buttons, keyboard, buffered commands) |
-| `Fx/` | `CameraRig` (chase camera with climb, wall-run and drop framing), `FxService` (Kite Wind, particles), `PostFx` |
-| `Audio/` | `SynthClips` (sound effects and an original music loop synthesised at runtime), `AudioService` |
-| `UI/` | uGUI built in code: title, HUD panels, Kite Wind timer ring, touch buttons, pause and game over; safe-area aware, works in portrait and landscape |
-| `Shaders/` | Custom URP shaders: lit world with normal maps and shadows, decals, sky, skyline backdrop, silhouettes, additive FX |
+| `Fx/` | `CameraRig` (chase camera with framing per move), `FxService` (Kite Wind, particles), `PostFx` |
+| `Audio/` | `SynthClips` (sound effects and an original music loop, synthesised at runtime), `AudioService` |
+| `UI/` | uGUI built in code: title, HUD, Kite Wind timer ring, touch buttons, pause and game over; safe-area aware |
+| `Shaders/` | The custom URP shaders |
+| `Editor/` | One-click project setup, builds, and test tooling |
 
-## Performance
+The Main scene holds a single `GHURI` object on purpose: the rooftops, kid, props, camera and HUD are all built from code when the game starts.
 
-| Measure | Approach |
+### Performance
+
+| Area | Approach |
 |---|---|
-| Draw calls | Few shared materials, SRP batcher, one grime mesh per roof, pooled prop meshes |
+| Draw calls | Few shared materials, SRP batcher, one weathering mesh per roof, pooled prop meshes |
 | Models | About 2,500–5,000 triangles per prop, 512–1024 px textures |
 | Allocations | Object pooling, no `Instantiate` during a run, zero-allocation HUD digits |
-| Collision | Custom lane and box checks, no physics engine |
-| Adaptive quality | `PerfGovernor` drops shadows and glow, then render scale, only after a full second of slow frames; the Low quality setting turns them off from the start |
+| Adaptive quality | "Auto" by default: shadows off on phones; `PerfGovernor` drops glow, then render scale, only after a full second of slow frames |
 | Precision | Floating origin shift every 200 m |
+| Download | 13 MB, Gzip with decompression fallback, crunched textures |
 
-The release browser build is about 18 MB (Gzip). It was played in a desktop Chromium browser (title, run, pause, game over, restart) with no script errors. Windows builds and the Unity editor were tested with an autopilot at 1366×768 landscape and 540×960 portrait: 60 FPS with occasional single-frame dips, no errors. Real phones have **not** been tested yet.
+Windows builds hold 60 FPS at 1366×768 in landscape and portrait, and the browser build plays in desktop Chromium with no console errors.
+
+## Art pipeline
+
+| Step | Tool | Result |
+|---|---|---|
+| Concepts and textures | Gemini, Tripo image tool | Style frames, prop concepts, skyline paintings, surface textures ([`art/concepts`](art/concepts)) |
+| 3D models | Tripo | The kid and 9 props, kept light for phones |
+| Rig and animation | Mixamo | Humanoid rig and 11 animations |
+| Texture tooling | [`tools/`](tools) | Makes textures tile, builds normal maps, the graffiti decal, the weathering atlas, and cleans and loops the skyline paintings |
+
+## Running the project
+
+1. Install **Unity 6000.3.28f1** with **Web Build Support**, and **Git LFS** (images and models are stored with LFS; GitHub Desktop includes it).
+2. Clone the repository and open the `GHURI-Rooftop-Run/` folder in Unity Hub.
+3. **Add the kid.** Mixamo's terms don't allow sharing its raw files, so the rigged kid and its animations aren't in this repository. Follow **[docs/MIXAMO_SETUP.md](docs/MIXAMO_SETUP.md)** to recreate them (about 15 minutes, free). Without them everything else works, but the kid is invisible.
+4. Click **GHURI → Setup Project**. It imports the art, creates the materials and the kid's animator, builds the Main scene and sets the player settings.
+5. Press **Play**, or build with **GHURI → Build Web (release)**. The output goes to `builds/web/`.
+
+The web build runs from any static host (GitHub Pages, itch.io, Netlify). To try it locally, serve `builds/web/` over HTTP, for example with `python -m http.server 8080 --directory builds/web`.
 
 ## How AI was used
 
-- **Code:** all code, shaders, the build tooling and the test harness were written with Claude (Anthropic) in Claude Code, working from the GHURI game design document and environment design guide.
-- **Art:** concept images and textures came from Gemini and Tripo's image tool; 3D models from Tripo; rigging and animations from Mixamo.
-- **Testing:** gameplay was checked with an autopilot that drives test builds and records screenshots and frame-by-frame films of each move. It only runs when the test switches are given and never in a normal build or a normal press of Play.
+- **Code:** written with Claude (Anthropic) in Claude Code, working from my game design document and environment design guide. I directed the design, reviewed every build and steered the look, feel and tuning.
+- **Art:** concept images and textures from Gemini and Tripo's image tool, 3D models from Tripo, rigging and animations from Mixamo.
+- **Testing:** an autopilot drives test builds to record screenshots and frame-by-frame films of each move. It only runs with the test switches and never in a normal build.
 
 ## Credits
 
-Design: Zahine Abdullah. 3D models: generated with Tripo. Animations: Mixamo (Adobe). Concept art and textures: generated with Gemini and Tripo. Music and sound effects are synthesised at runtime. Font: Unity's built-in LegacyRuntime font.
+Design and direction: Zahine Abdullah. 3D models generated with Tripo. Animations: Mixamo (Adobe). Concept art and textures generated with Gemini and Tripo. Music and sound effects are synthesised at runtime. Font: Unity's built-in LegacyRuntime font.

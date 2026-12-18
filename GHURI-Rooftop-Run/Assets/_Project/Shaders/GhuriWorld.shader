@@ -1,6 +1,6 @@
-// GHURI world shader: vertex-coloured low-poly, lit per vertex by the day-cycle globals.
-// One material covers almost every model (no textures). Vertex alpha marks window glass that glows at night.
-// _Sway > 0 adds the gentle vertex sway used by laundry cloth (uv.y = sway weight).
+// GHURI world shader. Vertex-coloured, untextured low poly, lit per vertex from the day-cycle globals.
+// Nearly every model shares this one material. Vertex alpha marks window glass that glows at night.
+// Set _Sway above 0 for the laundry cloth; uv.y holds how much each vertex sways.
 Shader "GHURI/World"
 {
     Properties
@@ -65,6 +65,7 @@ Shader "GHURI/World"
 
                 half3 n = normalize(TransformObjectToWorldNormal(v.normalOS));
                 half ndl = saturate(dot(n, (half3)_GH_LightDir.xyz));
+                // hemisphere ambient, ground colour below and sky colour above
                 half3 amb = lerp((half3)_GH_AmbGround.rgb, (half3)_GH_AmbSky.rgb, n.y * 0.5h + 0.5h);
                 half3 lit = v.color.rgb * (amb + (half3)_GH_LightColor.rgb * ndl);
                 lit = lerp(lit, v.color.rgb, (half)_Emissive);
@@ -80,6 +81,7 @@ Shader "GHURI/World"
             half4 frag (Varyings i) : SV_Target
             {
                 half f = i.fog;
+                // ease-out curve so fog builds quickly and then levels off near the far end
                 half3 c = lerp(i.color, (half3)_GH_FogColor.rgb, f * (2.0h - f));
                 return half4(c, 1);
             }

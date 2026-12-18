@@ -28,6 +28,8 @@ namespace Ghuri
             }
         }
 
+        // White rounded rect with the radius as its 9-slice border, so sliced Images keep round
+        // corners at any size. With radius = size / 2 it comes out as a circle.
         static Sprite MakeRounded(int size, int radius)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
@@ -120,7 +122,7 @@ namespace Ghuri
         public static Text ButtonLabel(Button b) => b.GetComponentInChildren<Text>();
     }
 
-    /// <summary>Press / hover scale feedback on every button.</summary>
+    /// <summary>Squash on press and grow slightly on hover, so every button feels responsive.</summary>
     public class ButtonFx : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerEnterHandler, IPointerExitHandler
     {
         float _target = 1f, _s = 1f;
@@ -138,8 +140,8 @@ namespace Ghuri
     }
 
     /// <summary>
-    /// An on-screen touch button that acts on finger-down (not on release, like a real game pad) and
-    /// reports while it is held. Sliding the finger off counts as letting go.
+    /// On-screen touch button. It fires on finger-down like a game pad, since waiting for release
+    /// feels laggy in a runner, and reports while held. Sliding the finger off counts as letting go.
     /// </summary>
     public class TouchPad : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
@@ -166,7 +168,7 @@ namespace Ghuri
         }
     }
 
-    /// <summary>Keeps its rect inside the device safe area (notches, home bar).</summary>
+    /// <summary>Keeps its rect inside the device safe area, clear of notches and the home bar.</summary>
     public class SafeArea : MonoBehaviour
     {
         Rect _last;

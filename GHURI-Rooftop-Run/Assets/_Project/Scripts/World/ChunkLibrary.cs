@@ -1,15 +1,15 @@
 namespace Ghuri
 {
     /// <summary>
-    /// Hand-made 20 m rooftop chunks. Each chunk is 10 rows of 2 m; row 0 is where the player arrives.
-    /// Each row has 3 characters, one per lane (left, middle, right):
+    /// Hand-made 20 m rooftop chunks: 10 rows of 2 m each, row 0 being where the player arrives.
+    /// Each row is 3 characters, one per lane (left, middle, right):
     ///   .  empty            o  kite token            ^  high token (arc)
     ///   T  water tank       P  brick parapet         p  parapet with a token arc over it
     ///   D  satellite dish   d  dish with a token arc L  laundry line (whole row)
     ///   K  Kite Wind        B  pigeons on the rim (cosmetic)
-    /// Rules every chunk follows: rows 0 and 9 stay clear of obstacles (landing and take-off after gaps),
-    /// there is always at least one open lane or a jump/slide answer, and obstacle rows are at least 3 rows apart
-    /// from tier 2 upwards, so every obstacle has one clear answer at top speed.
+    /// Design rules: rows 0 and 9 stay free of obstacles so landings and take-offs around gaps are safe, and
+    /// every obstacle row leaves an open lane or a jump/slide answer. From tier 2 up, obstacle rows are meant
+    /// to be spaced out so there's time to read each one at top speed.
     /// </summary>
     public static class ChunkLibrary
     {
@@ -17,7 +17,7 @@ namespace Ghuri
         {
             public string name;
             public int tier;          // 0 tutorial, 1 easy, 2 medium, 3 hard
-            public string hint;       // tutorial hint key shown on first run (lane, jump, slide, glide)
+            public string hint;       // hint key (lane, jump, slide, glide); outside the tutorial only glide is shown
             public string[] rows;
             public Chunk(string name, int tier, string hint, params string[] rows)
             {

@@ -4,8 +4,8 @@ using UnityEngine.UI;
 namespace Ghuri
 {
     /// <summary>
-    /// A number shown as one Text per digit, fed from cached "0".."9" strings, so updating the HUD
-    /// every frame allocates nothing (the design doc asks for 0 B of garbage per frame during a run).
+    /// Shows a number with one Text per digit, each fed from a cached "0".."9" string. int.ToString()
+    /// would allocate every frame, and the design doc budgets zero garbage per frame during a run.
     /// </summary>
     public class DigitDisplay
     {
@@ -48,7 +48,7 @@ namespace Ghuri
             int len = 1;
             for (int x = v; x >= 10; x /= 10) len++;
             if (len > n) { len = n; v = (int)Mathf.Pow(10, n) - 1; }
-            // left aligned: digits occupy cells [0, len); right aligned: [n-len, n)
+            // left aligned fills cells [0, len), right aligned fills [n - len, n)
             int start = _leftAligned ? 0 : n - len;
             for (int i = 0; i < _cells.Length; i++) _cells[i].text = "";
             int val = v;

@@ -1,5 +1,6 @@
-// GHURI decal: painted graffiti on a wall, and the rooftop grime layer (moss, stains, dirt; tinted by vertex colour). Alpha-blended over the wall, lit by the same day-cycle sun and sky
-// as GHURI/Lit (flat: the wall underneath already carries the relief), fogged, receives the sun's shadow.
+// GHURI decal, used for wall graffiti and the rooftop grime layer (moss, stains, dirt, tinted by vertex colour).
+// Blended over the surface and lit by the same day-cycle sun and sky as GHURI/Lit, but without normal
+// mapping since the wall underneath already has the relief. Fogged, and takes the sun's shadow.
 Shader "GHURI/Decal"
 {
     Properties
@@ -69,6 +70,7 @@ Shader "GHURI/Decal"
             {
                 half4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv) * i.color;
                 half3 n = normalize(i.normalWS);
+                // wrapped diffuse so paint on walls angled away from the sun doesn't go flat black
                 half wrap = saturate(dot(n, (half3)_GH_LightDir.xyz) * 0.6h + 0.4h);
                 half3 amb = lerp((half3)_GH_AmbGround.rgb, (half3)_GH_AmbSky.rgb, n.y * 0.5h + 0.5h);
                 half sh = 1.0h;

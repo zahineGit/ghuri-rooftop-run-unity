@@ -4,14 +4,13 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// The modular rooftop kit: grid-snapped pieces built in code with real UVs (metres / tile size), so the
-    /// generated textures tile cleanly and every piece snaps to the 20 m chunk and 2.2 m lane grid.
-    /// Every vertex carries a baked corner darkness in uv2.y (bottoms of walls, floor along walls), which the
-    /// GHURI/Lit shader turns into soft contact shading, and tangents for the normal maps.
+    /// The modular rooftop kit, built in code. UVs are in metres over tile size so textures tile cleanly, and
+    /// pieces snap to the 20 m chunk and 2.2 m lane grid. uv2.y holds a baked corner darkness (wall feet, floor
+    /// along the walls) that GHURI/Lit turns into soft contact shading; tangents are generated for normal maps.
     /// </summary>
     public static class Kit
     {
-        // building submeshes
+        // submesh slots for a runnable rooftop; the material array in TrackGenerator follows this order
         public const int SubFloor = 0, SubFacade = 1, SubWall = 2, SubCap = 3, SubMetal = 4, SubBrick = 5;
         public const int BuildingSubmeshes = 6;
         // older 3-submesh pieces (neighbours, parapet): floor, facade, trim
@@ -41,8 +40,8 @@ namespace Ghuri
             }
 
             /// <summary>
-            /// Quad p0..p3 (Unity: clockwise winding = front). sway0/1: cloth sway weight for the p0/p3 edge and
-            /// the p1/p2 edge. dark: corner darkness per vertex (p0..p3), or null for none.
+            /// Adds quad p0..p3, clockwise seen from the front. sway0 weights cloth sway on the p0/p3 edge and sway1
+            /// on the p1/p2 edge; dark is the per-corner darkness for p0..p3 (null for none).
             /// </summary>
             public void Quad(int sub, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3,
                              Vector2 t0, Vector2 t1, Vector2 t2, Vector2 t3, float sway0 = 0, float sway1 = 0, Vector4? dark = null)
@@ -64,8 +63,8 @@ namespace Ghuri
                 => Box(sub, min, max, new Vector2(tile, tile), faces, vOffset, darkBottom);
 
             /// <summary>
-            /// Axis-aligned box with world-scaled UVs (tile.x across, tile.y up the side faces). darkBottom darkens
-            /// the bottom edge of the side faces (where a wall meets the floor).
+            /// Axis-aligned box with world-scaled UVs, tile.x across and tile.y up the sides. darkBottom shades the
+            /// foot of the side faces, where a wall meets the floor.
             /// </summary>
             public void Box(int sub, Vector3 min, Vector3 max, Vector2 tile, Faces faces, float vOffset, float darkBottom = 0f)
             {
@@ -126,7 +125,7 @@ namespace Ghuri
 
         public enum WallStyle { Plaster, Brick, Railing }
 
-        /// <summary>One rooftop variant. Terrace: extra floor beside the lanes on one side, with a stair hut and/or a tank stand.</summary>
+        /// <summary>One rooftop variant. A terrace widens the roof on one side and can hold a stair hut, a tank stand or both.</summary>
         public struct RoofStyle
         {
             public WallStyle left, right;
@@ -137,12 +136,9 @@ namespace Ghuri
             public bool pillars;
         }
 
-        /// <summary>Wall-top height on one side (plants and pigeons sit here), or -1 if the side has no flat top.</summary>
-        public static float WallTop(WallStyle s) => s == WallStyle.Railing ? -1f : CapTop;
-
         /// <summary>
-        /// A runnable rooftop: floor (top at y = 0) from z = 0 to length, facade down to depth, a wall or railing
-        /// along each outer edge, and a cornice band. Submeshes: floor, facade, wall, cap (plaster), metal, brick.
+        /// A runnable rooftop from z = 0 to length with its floor at y = 0, facade down to depth, a wall or railing
+        /// on each edge and a cornice band. Submeshes: floor, facade, wall, cap, metal, brick.
         /// </summary>
         public static Mesh Building(float halfWidth, float length, float depth, RoofStyle s, string name)
         {
@@ -151,7 +147,7 @@ namespace Ghuri
             float xr = halfWidth + (s.terraceSide > 0 ? s.terraceWidth : 0f);
             float tile = s.floorTile > 0 ? s.floorTile : 4f;
 
-            // floor in strips so the edges along the walls get contact shading
+            // floor goes down in strips so the darkness can fade in towards each wall
             const float fade = 0.85f, dark = 0.75f;
             float il = xl + WallW, ir = xr - WallW;
             k.FloorStrip(SubFloor, xl, il, 0, 0, length, tile, dark, dark);
@@ -159,7 +155,7 @@ namespace Ghuri
             k.FloorStrip(SubFloor, il + fade, ir - fade, 0, 0, length, tile, 0, 0);
             k.FloorStrip(SubFloor, ir - fade, ir, 0, 0, length, tile, 0, dark);
             k.FloorStrip(SubFloor, ir, xr, 0, 0, length, tile, dark, dark);
-            // slab edge seen across gaps
+            // slab edge, visible when you look across a gap
             k.Box(SubCap, new Vector3(xl, -0.3f, 0), new Vector3(xr, 0, length), new Vector2(TrimTile, TrimTile), Faces.Front | Faces.Back, 0);
 
             Facade(k, xl, xr, depth, -0.3f, 0, length, Faces.Left | Faces.Right | Faces.Front);
@@ -184,7 +180,7 @@ namespace Ghuri
             switch (style)
             {
                 case WallStyle.Plaster:
-                    // weathered cement: one texture height over the wall (rain streaks at the top, moss at the foot)
+                    // texture spans the wall height exactly once: rain streaks at the top, moss at the foot
                     k.Box(SubWall, new Vector3(x0, 0, 0), new Vector3(x1, WallH, length), new Vector2(3.2f, WallH), Faces.Sides, 0, dk);
                     Cap(k, x0, x1, length);
                     if (pillars) Pillars(k, x0, x1, length, SubBrick, BrickTile);
@@ -195,7 +191,7 @@ namespace Ghuri
                     if (pillars) Pillars(k, x0, x1, length, SubWall, 0); // plastered pillars on a brick wall
                     break;
                 case WallStyle.Railing:
-                    // low curb, posts every 2 m and an iron grille of thin bars
+                    // low curb, a post every 2 m, and a grille of thin iron bars
                     const float curb = 0.32f, top = 1.0f;
                     k.Box(SubWall, new Vector3(x0, 0, 0), new Vector3(x1, curb, length), new Vector2(3.2f, WallH), Faces.Sides, 0, dk);
                     k.Box(SubCap, new Vector3(x0 - 0.03f, curb, -0.01f), new Vector3(x1 + 0.03f, curb + 0.05f, length + 0.01f), 1.2f, Faces.All);
@@ -231,7 +227,7 @@ namespace Ghuri
         /// <summary>The terrace beside the lanes: a stair hut (door facing the runner) and a raised tank stand.</summary>
         static void Terrace(KitMesh k, RoofStyle s, float outer, int side, float length)
         {
-            // outer = inside face of the terrace's edge wall; items stand between it and the lanes
+            // outer is the inner face of the terrace's edge wall; everything here stands between it and the lanes
             if (s.hut)
             {
                 const float hw = 2.4f, hl = 3.4f, hh = 2.5f;
@@ -240,7 +236,7 @@ namespace Ghuri
                 float z0 = 3f, z1 = z0 + hl;
                 k.Box(SubWall, new Vector3(x0, 0, z0), new Vector3(x1, hh, z1), new Vector2(3.2f, hh), Faces.Sides, 0, 0.8f);
                 k.Box(SubCap, new Vector3(x0 - 0.12f, hh, z0 - 0.12f), new Vector3(x1 + 0.12f, hh + 0.14f, z1 + 0.12f), 1.2f, Faces.All);
-                // door on the lane side: a dark painted-metal panel in a plaster frame
+                // painted metal door on the lane side, so the hut reads as a stairwell
                 float fx = side < 0 ? x1 + 0.01f : x0 - 0.01f;
                 float dz0 = z0 + 0.9f, dz1 = dz0 + 0.95f;
                 if (side < 0)
@@ -252,13 +248,13 @@ namespace Ghuri
             }
             if (s.tankStand)
             {
-                // a 0.7 m concrete stand for the water tank (the tank prop is placed on it by the track)
+                // 0.7 m concrete stand; TrackGenerator puts the tank prop on top via TankStandSpot
                 float c = outer - side * 1.25f;
                 k.Box(SubCap, new Vector3(c - 1.0f, 0, 12.5f), new Vector3(c + 1.0f, 0.7f, 14.5f), 1.2f, Faces.Sides | Faces.Top, 0, 0.7f);
             }
         }
 
-        /// <summary>Where the tank sits on a terrace tank stand (local to the rooftop), mirrors Terrace().</summary>
+        /// <summary>Top of the terrace tank stand, local to the rooftop. Keep in sync with Terrace().</summary>
         public static Vector3 TankStandSpot(float halfWidth, RoofStyle s)
         {
             float edge = s.terraceSide < 0 ? -halfWidth - s.terraceWidth + WallW : halfWidth + s.terraceWidth - WallW;
@@ -269,9 +265,8 @@ namespace Ghuri
         public const float RunWallFace = 3.45f; // |x| of the face the kid runs on
 
         /// <summary>
-        /// One 4.4 m segment of the tall building wall beside a wall-run gap. Its face (facade with windows, at
-        /// local x = 0) looks towards the lanes; side -1 = the wall is on the left. Rises to 2.9 m above the roofs.
-        /// Submeshes: facade, cap.
+        /// One 4.4 m segment of the tall wall beside a wall-run gap, rising 2.9 m above roof level. The windowed
+        /// face sits at local x = 0 and looks at the lanes; side -1 puts the wall on the left. Submeshes: facade, cap.
         /// </summary>
         public static Mesh RunWall(int side)
         {
@@ -307,7 +302,7 @@ namespace Ghuri
 
         static void Facade(KitMesh k, float x0, float x1, float y0, float y1, float z0, float z1, Faces faces)
         {
-            // v = 1 at the roof line, so the top floor's windows sit right under the cornice and floors stack down
+            // v = 1 at the roof line, so the top row of windows sits right under the cornice and floors stack down
             k.Box(SubFacade, new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), new Vector2(FacadeW, FacadeH), faces, FacadeH);
         }
 
@@ -321,8 +316,8 @@ namespace Ghuri
         }
 
         /// <summary>
-        /// A raised tiled platform beside the lanes, where a prop cluster sits: tiled top (submesh 0), plaster
-        /// sides darkened at the foot (submesh 1). Centred on x, from z = 0 to length, base at y = 0.
+        /// Raised platform for a prop cluster: tiled top in submesh 0, plaster sides darkened at the foot in
+        /// submesh 1. Centred on x, runs z = 0 to length, base at y = 0.
         /// </summary>
         public static Mesh Plinth(float width, float length, float height)
         {
@@ -335,8 +330,8 @@ namespace Ghuri
         }
 
         /// <summary>
-        /// A section of wooden decking laid over the roof: boards across the run with small gaps, 4 cm thick.
-        /// Centred on x, from z = 0 to length. Visual only; the floor under it is the collision.
+        /// Wooden decking laid over the roof, boards across the run with small gaps, about 4 cm thick.
+        /// Centred on x, z = 0 to length. Purely visual; collision still uses the roof floor underneath.
         /// </summary>
         public static Mesh Deck(float width, float length)
         {

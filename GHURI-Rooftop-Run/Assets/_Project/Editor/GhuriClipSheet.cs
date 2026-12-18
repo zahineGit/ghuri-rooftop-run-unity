@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Ghuri.EditorTools
 {
     /// <summary>
-    /// Test tool: renders every kid animation clip as a strip of side-view poses (one PNG per clip), so clip
-    /// timing (where the hand plants, where the climb tops out) can be read off by eye.
+    /// Debug tool that renders each of the kid's clips as a contact sheet of side-view poses, one PNG per
+    /// clip. Handy for reading timings by eye, like when the hand plants on a vault or a climb tops out.
     /// Batch mode: -executeMethod Ghuri.EditorTools.GhuriClipSheet.Render -ghclipdir &lt;folder&gt;
     /// </summary>
     public static class GhuriClipSheet
@@ -42,7 +42,7 @@ namespace Ghuri.EditorTools
             light.intensity = 1.4f;
             lightGo.transform.rotation = Quaternion.Euler(35f, -60f, 0f);
 
-            // ground line and a 0.72 m wall marker for scale
+            // ground line plus a 0.72 m wall as a height reference
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ground.transform.localScale = new Vector3(0.2f, 0.02f, 4f);
             ground.transform.position = new Vector3(0, -0.01f, 0);
@@ -67,7 +67,7 @@ namespace Ghuri.EditorTools
             string[] states = { "Run", "Jump", "Fall", "Slide", "Roll", "Vault", "Climb", "WallRun", "Stumble", "WallRun@back", "WallRunM@back" };
             foreach (var entry in states)
             {
-                // name@back: seen from behind (the game camera), with a wall marker on the clip's wall side
+                // "@back" entries are shot from behind like the game camera, with a wall on the clip's side
                 bool back = entry.EndsWith("@back");
                 string st = back ? entry.Substring(0, entry.Length - 5) : entry;
                 if (back)
@@ -124,7 +124,7 @@ namespace Ghuri.EditorTools
             return null;
         }
 
-        // tiny 3x5 digit font: the sample time in hundredths of a second
+        // 3x5 pixel digits, drawn at 2x, to stamp each frame with its time in hundredths of a second
         static readonly string[] Digits = { "111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001", "111100111001111", "111100111101111", "111001001001001", "111101111101111", "111101111001111" };
         static void Label(Texture2D tex, int x, int y, int value)
         {

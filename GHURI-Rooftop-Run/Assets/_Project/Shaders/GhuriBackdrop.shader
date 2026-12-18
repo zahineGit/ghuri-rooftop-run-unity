@@ -1,9 +1,9 @@
-// GHURI backdrop: the painted Old Dhaka skyline on a far cylinder arc that follows the camera.
-// The centre (sun, mosque, minaret) stays put; as the kid runs, the left part of the city streams to the
-// left and the right part to the right, like the real view opening up around you. Both side strips of the
-// painting loop seamlessly (tools/make-backdrop.ps1 prepares them); the high sky drifts slower than the city.
-// Drawn behind everything (pushed to the far plane like the sky), its top fades into the sky dome,
-// its bottom into the haze, and the day cycle tints it towards sunset and night.
+// GHURI backdrop. The painted Old Dhaka skyline on a distant cylinder arc that follows the camera.
+// The centre (sun, mosque, minaret) holds still while the left side of the city streams left and the
+// right side streams right, so the view seems to open up as you run towards it. tools/make-backdrop.ps1
+// makes both side strips tile, and the upper sky scrolls slower than the buildings.
+// Like the sky it's pushed to the far plane. The top fades into the sky dome, the bottom into haze,
+// and the day cycle tints it towards sunset and night.
 Shader "GHURI/Backdrop"
 {
     Properties
@@ -36,14 +36,15 @@ Shader "GHURI/Backdrop"
 TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             float4 _GH_FogColor;
             float4 _GH_BackdropTint;
-            float _GH_BackdropScroll;   // painting widths scrolled so far (grows with distance run)
-            // the district skylines: A is shown, B fades in over it. x = fade (0..1), y = A's grow, z = B's grow
+            float _GH_BackdropScroll;   // in painting widths, grows with distance run
+            // Two district skylines: A is current and B fades in over it on a district change.
+            // _GH_BackdropSwap: x = fade 0..1, y = A's zoom, z = B's zoom.
             TEXTURE2D(_GH_BackdropA); TEXTURE2D(_GH_BackdropB);
             SAMPLER(sampler_linear_clamp);
             float4 _GH_BackdropSwap;
             #define GROW_CENTRE float2(0.53, 0.42)   // the landmark at the horizon: what you run towards
 
-            // painting layout, from tools/make-backdrop.ps1 (fractions of the painting width)
+            // strip boundaries as fractions of the painting width; must match tools/make-backdrop.ps1
             #define STRIP_L_END   0.27729   // left strip loops over [0, STRIP_L_END)
             #define SPLIT_L       0.32016   // still centre starts here (crossfade over [STRIP_L_END, SPLIT_L])
             #define SPLIT_R       0.64032   // still centre ends here (crossfade over [SPLIT_R, STRIP_R_START])
@@ -65,14 +66,15 @@ TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
                 return o;
             }
 
-            // one painting: grown towards its landmark, its centre still, its side strips streaming outward
+            // Samples one painting, zoomed in on its landmark by `grow`. Explicit gradients keep mip
+            // selection stable across the frac() wrap in the side strips, which would otherwise show a seam.
             half3 Painting(TEXTURE2D_PARAM(tex, smp), float2 uv0, float grow)
             {
                 float2 uv = GROW_CENTRE + (uv0 - GROW_CENTRE) / grow;
                 float2 dx = ddx(uv), dy = ddy(uv);
                 half3 still = SAMPLE_TEXTURE2D_GRAD(tex, smp, uv, dx, dy).rgb;
 
-                // high sky drifts at a third of the city speed: it is farther away
+                // upper sky moves at about a third of the city speed, as it's much farther away
                 float s = _GH_BackdropScroll * lerp(1.0, 0.35, smoothstep(0.70, 0.86, uv.y));
                 float wStill = smoothstep(STRIP_L_END, SPLIT_L, uv.x) * (1.0 - smoothstep(SPLIT_R, STRIP_R_START, uv.x));
                 half3 c = still;
@@ -100,7 +102,7 @@ TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
                 {
                     half3 b = Painting(TEXTURE2D_ARGS(_GH_BackdropB, sampler_linear_clamp), i.uv, _GH_BackdropSwap.z);
                     c = lerp(c, b, fade);
-                    // the change happens through a veil of haze, never as a plain cross-dissolve
+                    // bump the haze mid-swap so it reads as the air changing rather than a plain cross-dissolve
                     c = lerp(c, (half3)_GH_FogColor.rgb, sin(fade * 3.14159h) * 0.3h);
                 }
                 c *= (half3)_GH_BackdropTint.rgb;

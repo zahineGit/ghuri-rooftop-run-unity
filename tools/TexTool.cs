@@ -1,7 +1,8 @@
-// GHURI texture tool (run from tools/make-textures.ps1):
-//  - tile:   makes an AI texture seamless (cross-fade with a half-offset copy at the borders)
-//  - normal: builds a tangent-space normal map from the albedo's luminance (blurred height, Sobel slope)
-//  - decal:  cuts a decal painted on black out of its background (alpha from brightness)
+// GHURI texture tool, driven by tools/make-textures.ps1.
+//   tile    makes a generated texture tile by crossfading its borders with a half-offset copy
+//   normal  tangent-space normal map from the albedo's luminance, blurred as a height field then Sobel
+//   decal   cuts a decal painted on black out of its background, alpha taken from brightness
+//   grime   paints the procedural rooftop grime atlas
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -11,7 +12,7 @@ public static class TexTool
 {
     static float[] Load(string path, out int w, out int h, int size) { return Load(path, out w, out h, size, 0f); }
 
-    /// <summary>Loads and resizes to size x size; crop trims that fraction off every edge first (AI frames).</summary>
+    /// <summary>Loads and resizes to size x size. crop trims that fraction off every edge first, for generated images that come with a frame.</summary>
     static float[] Load(string path, out int w, out int h, int size, float crop)
     {
         using (var src = new Bitmap(path))
@@ -49,7 +50,7 @@ public static class TexTool
 
     static float Smooth(float t) { t = Math.Max(0, Math.Min(1, t)); return t * t * (3 - 2 * t); }
 
-    /// <summary>Seamless in both directions (or only horizontally): cross-fade the borders with a half-offset copy.</summary>
+    /// <summary>Makes the texture tile, both ways or horizontally only, by crossfading the borders into a copy shifted by half its size.</summary>
     public static void Tile(string src, string dst, int size, float border, bool vertical, float crop)
     {
         int w, h;
@@ -69,14 +70,14 @@ public static class TexTool
         Save(dst, o, w, h);
     }
 
-    /// <summary>Normal map from luminance. strength ~ how deep the cracks and grout read. Wraps at the edges.</summary>
+    /// <summary>Normal map from luminance; strength sets how deep cracks and grout look. Sampling wraps so the result still tiles.</summary>
     public static void Normal(string src, string dst, int size, float strength, int blur)
     {
         int w, h;
         var a = Load(src, out w, out h, size);
         var hgt = new float[w * h];
         for (int i = 0; i < w * h; i++) hgt[i] = a[i * 4 + 2] * 0.3f + a[i * 4 + 1] * 0.59f + a[i * 4] * 0.11f;
-        // box blur (separable, wrapped) so the relief follows shapes, not pixel noise
+        // two passes of a wrapped, separable box blur so relief follows shapes rather than pixel noise
         var tmp = new float[w * h];
         for (int pass = 0; pass < 2; pass++)
         {
@@ -102,7 +103,7 @@ public static class TexTool
             {
                 float dx = (H(x + 1, y - 1) + 2 * H(x + 1, y) + H(x + 1, y + 1)) - (H(x - 1, y - 1) + 2 * H(x - 1, y) + H(x - 1, y + 1));
                 float dy = (H(x - 1, y + 1) + 2 * H(x, y + 1) + H(x + 1, y + 1)) - (H(x - 1, y - 1) + 2 * H(x, y - 1) + H(x + 1, y - 1));
-                // image rows go down, texture v goes up: flip dy
+                // image rows run downwards but texture v runs up, hence the sign on dy
                 float nx = -dx * strength, ny = dy * strength, nz = 1f;
                 float len = (float)Math.Sqrt(nx * nx + ny * ny + nz * nz);
                 nx /= len; ny /= len; nz /= len;
@@ -144,7 +145,7 @@ public static class TexTool
         return s / norm;
     }
 
-    /// <summary>Sparse round dots on a jittered grid: 0..1 coverage.</summary>
+    /// <summary>Sparse round dots on a jittered grid, returned as 0..1 coverage. keep is the fraction of cells left empty.</summary>
     static float Dot(float x, float y, float freq, int seed, float keep)
     {
         float gx = x * freq, gy = y * freq;
@@ -160,9 +161,9 @@ public static class TexTool
     static float SStep(float a, float b, float x) { return Smooth((x - a) / (b - a)); }
 
     /// <summary>
-    /// The rooftop grime atlas, 2x2 cells, painted procedurally with soft alpha:
-    /// moss clump (bottom left), damp stain with a tide mark (bottom right),
-    /// dirt and soot smear (top left), algae band for wall bases (top right; dark edge along the atlas top).
+    /// Paints the 2x2 rooftop grime atlas with soft alpha. Bottom left is a moss clump, bottom right a damp
+    /// stain with a tide mark, top left a dirt and soot smear, and top right an algae band for wall bases
+    /// that is darkest along the top edge of the atlas.
     /// </summary>
     public static void Grime(string dst, int size)
     {
@@ -171,7 +172,7 @@ public static class TexTool
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                // cell index and local coords in 0..1 (ly up, like texture v)
+                // cell index and 0..1 coords inside the cell, with ly running up like texture v
                 int cx = x / cs, cyImg = y / cs;
                 float lx = (x % cs + 0.5f) / cs, ly = 1f - (y % cs + 0.5f) / cs;
                 bool top = cyImg == 0;
@@ -179,7 +180,7 @@ public static class TexTool
                 float R = 0, G = 0, B = 0, A = 0;
                 if (!top && cx == 0)
                 {
-                    // moss: clumpy domain-warped shape, speckled, with stray tufts around it
+                    // moss: domain-warped fbm for a clumpy outline, fine speckle, stray tufts round the edge
                     float wx = Fbm(lx * 3f, ly * 3f, 11, 3), wy = Fbm(lx * 3f + 5f, ly * 3f, 12, 3);
                     float m = Fbm(lx * 4f + wx * 1.6f, ly * 4f + wy * 1.6f, 13, 5);
                     float body = m * 1.1f + (1f - SStep(0.12f, 0.47f, r)) * 0.75f - 0.92f;
@@ -206,7 +207,7 @@ public static class TexTool
                 }
                 else if (top && cx == 0)
                 {
-                    // dirt and soot: streaky (washed by rain), with grit
+                    // dirt and soot, stretched vertically to look rain-streaked, with some grit
                     float m = Fbm(lx * 3f, ly * 9f, 31, 5);
                     float v = m * 1.0f + (1f - SStep(0.1f, 0.47f, r)) * 0.7f - 0.85f;
                     A = SStep(0f, 0.3f, v) * 0.75f;
@@ -218,7 +219,7 @@ public static class TexTool
                 }
                 else
                 {
-                    // algae band: dark where it meets the wall (top edge), creeping out in drips and blotches
+                    // algae band, darkest where it meets the wall at the top edge and creeping out in drips
                     float reach = 0.35f + 0.4f * Fbm(lx * 5f, 0.5f, 41, 4);
                     float drip = Fbm(lx * 28f, ly * 2f, 42, 3);
                     reach += (drip > 0.62f ? (drip - 0.62f) * 1.6f : 0f);
@@ -233,13 +234,13 @@ public static class TexTool
                 }
                 int i = (y * w + x) * 4;
                 o[i + 2] = R; o[i + 1] = G; o[i] = B; o[i + 3] = Math.Max(0f, Math.Min(1f, A));
-                // solid white patch in the empty bottom-right corner: crisp lane seams sample it (GrimeMesh.Solid)
+                // solid white patch in the unused bottom-right corner, sampled by the crisp lane seams (GrimeMesh.Solid)
                 if (x >= w - 24 && y >= h - 24) { o[i] = o[i + 1] = o[i + 2] = 1f; o[i + 3] = 1f; }
             }
         Save(dst, o, w, h);
     }
 
-    /// <summary>Decal on black: alpha from brightness, colour un-darkened so edges don't go grey.</summary>
+    /// <summary>Cuts a decal painted on black: alpha comes from brightness, and edge colour is brightened back up so it doesn't fringe grey.</summary>
     public static void Decal(string src, string dst, int size, float lo, float hi)
     {
         int w, h;
@@ -250,7 +251,7 @@ public static class TexTool
             float m = Math.Max(a[p], Math.Max(a[p + 1], a[p + 2]));
             float al = Smooth((m - lo) / (hi - lo));
             float boost = m > 0.01f ? Math.Min(1f / Math.Max(m, 0.35f), 2.5f) * Math.Min(1f, m * 3f) : 0f;
-            // edge pixels: lift towards full colour; solid pixels stay as painted
+            // lift the semi-transparent edge pixels towards full colour, leave solid ones as painted
             for (int c = 0; c < 3; c++) a[p + c] = al < 0.98f ? Math.Min(1f, a[p + c] * Math.Max(1f, boost)) : a[p + c];
             a[p + 3] = al;
         }

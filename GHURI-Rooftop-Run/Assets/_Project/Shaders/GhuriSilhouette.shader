@@ -1,5 +1,5 @@
-// GHURI skyline silhouettes: unlit, tinted by the day cycle.
-// Vertex colour r = depth (0 near layer, 1 far layer), a = lit-window mask.
+// GHURI skyline silhouettes. Unlit and tinted by the day cycle, all done per vertex.
+// Vertex colour r is layer depth (0 near, 1 far) and a masks the windows that light up at night.
 Shader "GHURI/Silhouette"
 {
     Properties { }
@@ -31,6 +31,7 @@ Shader "GHURI/Silhouette"
                 Varyings o;
                 o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
                 half depth = (half)v.color.r;
+                // farther layers sink further into the fog colour, and their windows glow less
                 half3 c = lerp((half3)_GH_SilColor.rgb, (half3)_GH_FogColor.rgb, 0.18h + depth * 0.55h);
                 c += (half)v.color.a * (half)_GH_Night * (half3)_GH_WindowColor.rgb * (1.0h - depth * 0.6h);
                 o.color = c;

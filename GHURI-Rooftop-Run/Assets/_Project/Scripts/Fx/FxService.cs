@@ -3,8 +3,9 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Game-feel effects: dust puffs, token pops, kite confetti, crash debris, speed lines, the Kite Wind
-    /// ribbon and the blob shadow. A handful of particle systems emitted by hand (no allocations).
+    /// Game-feel effects such as dust, kite pickups, confetti, crash debris, speed lines, the Kite Wind
+    /// ribbons and the blob shadow. A few shared particle systems are fed through Emit() by hand, so
+    /// nothing gets allocated during a run.
     /// </summary>
     public class FxService
     {
@@ -45,7 +46,7 @@ namespace Ghuri
 
             _blob = PoolFactory.MeshObject("BlobShadow", m.Blob, a.fxSoft, parent);
 
-            // Kite Wind: two glowing ribbons spiral around the kid, plus wind wisps and kite-coloured sparks
+            // Kite Wind look: glowing ribbons spiralling round the kid, wind wisps and kite-coloured sparks
             var glow = a.fxGlow != null ? a.fxGlow : a.fxSoft;
             var ribbon = a.fxRibbon != null ? a.fxRibbon : a.fxSolid;
             _wisps = MakeSystem("KiteWindWisps", parent, glow, 160, 0.5f);
@@ -180,7 +181,7 @@ namespace Ghuri
                 Emit(_dust, pos + Random.insideUnitSphere * 0.4f, new Vector3(Random.Range(-1f, 1f), Random.Range(0.5f, 1.5f), Random.Range(-1f, 1f)), c, 0.12f, 0.9f);
         }
 
-        /// <summary>Per-frame: blob shadow, speed lines, Kite Wind ribbon.</summary>
+        /// <summary>Per-frame effects that follow the player: blob shadow, speed lines and Kite Wind.</summary>
         public void Tick(Vector3 player, float groundY, float speed, float maxSpeed, bool kiteWind, bool sliding, float dt)
         {
             bool hasGround = !float.IsNegativeInfinity(groundY);
@@ -214,15 +215,15 @@ namespace Ghuri
             for (int i = 0; i < _trails.Length; i++) _trails[i].emitting = on;
             if (_windOn <= 0f) return;
             _windT += dt;
-            // the ribbon heads circle the body (like wind wrapping the kid), opposite each other
+            // ribbon heads orbit the body, evenly spaced, so it looks like wind wrapping round the kid
             for (int i = 0; i < _trails.Length; i++)
             {
                 float a = _windT * 7.5f + i * (Mathf.PI * 2f / _trails.Length);
                 float r = 0.5f + 0.06f * Mathf.Sin(_windT * 3f + i);
                 _trails[i].transform.localPosition = new Vector3(Mathf.Cos(a) * r, 0.95f + Mathf.Sin(a) * 0.55f, -0.05f + Mathf.Sin(a) * 0.15f);
             }
-            // wisps stream back past the kid; sparks in kite colours drift off behind
-            // a soft glow beyond the kid (the camera is behind, so +z): the body hides its centre and it reads as a halo, so the kid reads as charged with wind
+            // Glow sits just in front of the kid (+z, away from the camera). The body covers its
+            // centre, so what's left reads as a halo around the kid.
             float pulse = 0.8f + 0.2f * Mathf.Sin(_windT * 9f);
             Emit(_aura, player + new Vector3(0, 1.0f, 0.6f), new Vector3(0, 0, speed), new Color(0.45f, 0.9f, 1f, 0.4f * _windOn * pulse), 2.6f, 0.06f);
             Emit(_aura, player + new Vector3(0, 0.15f, 0.4f), new Vector3(0, 0, speed), new Color(1f, 0.75f, 0.35f, 0.25f * _windOn), 1.5f, 0.06f);
@@ -232,7 +233,7 @@ namespace Ghuri
                 float a = Random.value * Mathf.PI * 2f;
                 float r = Random.Range(0.45f, 1.1f);
                 var p = player + new Vector3(Mathf.Cos(a) * r, 1f + Mathf.Sin(a) * r * 0.9f, Random.Range(-0.2f, 1.6f));
-                // they move with the kid and slip back past it, so they never fly into the camera
+                // slightly slower than the kid, so they slip back past it without flying into the camera
                 var v = new Vector3(-Mathf.Sin(a) * 2.5f, Mathf.Cos(a) * 2.5f, speed - 9f);
                 Emit(_wisps, p, v, new Color(0.8f, 0.98f, 1f, 0.85f), Random.Range(0.06f, 0.11f), Random.Range(0.25f, 0.4f));
             }
@@ -245,7 +246,7 @@ namespace Ghuri
             }
         }
 
-        /// <summary>A ring of wind and kite-coloured sparks bursting out when Kite Wind starts.</summary>
+        /// <summary>Ring of wind and kite-coloured sparks that bursts out when Kite Wind kicks in.</summary>
         public void KiteWindBurst(Vector3 player, float speed)
         {
             var center = player + Vector3.up * 1f;
@@ -259,6 +260,7 @@ namespace Ghuri
             Emit(_aura, center, new Vector3(0, 0, speed), new Color(0.6f, 0.95f, 1f, 0.6f), 4.5f, 0.25f);
         }
 
+        // trails would draw a streak across the old origin, so drop them on a world shift
         public void Shift(float dz)
         {
             for (int i = 0; i < _trails.Length; i++) _trails[i].Clear();

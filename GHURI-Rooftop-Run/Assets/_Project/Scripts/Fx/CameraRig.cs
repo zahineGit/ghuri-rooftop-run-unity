@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Smooth follow camera: leans into lane changes, widens FOV with speed, frames all three lanes
-    /// in portrait, and adds a capped screen shake that the player can turn off.
+    /// Chase camera for the run. It leans into lane changes, widens the FOV with speed, pulls back in
+    /// portrait so all three lanes fit, and shakes on impacts (capped, and the player can turn it off).
     /// </summary>
     public class CameraRig
     {
@@ -20,12 +20,12 @@ namespace Ghuri
         public bool ShakeEnabled = true;
         public float TitleBlend; // 1 = title framing, 0 = run framing
 
-        // parkour framing, set by the game each frame before Tick
+        // parkour framing, fed in by the game every frame before Tick
         float _climbTo = float.NaN;
         int _wallSide;
         float _wall;      // 0..1 blend into wall-run framing
 
-        /// <summary>Climbing: rise to the ledge ahead of the kid. Wall run: swing out from the wall and lean with it.</summary>
+        /// <summary>While climbing the camera rises to the ledge ahead of the kid; on a wall run it swings out from the wall and leans with it.</summary>
         public void SetParkour(bool climbing, float climbTo, bool wallRunning, int wallSide)
         {
             _climbTo = climbing ? climbTo : float.NaN;
@@ -49,6 +49,7 @@ namespace Ghuri
             _t.position = _pos;
         }
 
+        // world was recentred; move with it so the smoothing doesn't see a jump
         public void Shift(float dz)
         {
             _pos.z -= dz;
@@ -58,12 +59,13 @@ namespace Ghuri
         public void Shake(float amount) { if (ShakeEnabled) _shake = Mathf.Min(0.6f, Mathf.Max(_shake, amount)); }
         public void Kick(float fov) { _fovKick = Mathf.Max(_fovKick, fov); }
 
+        // 0 at aspect 1.25 or wider, 1 at 9:16 portrait
         float Portrait => Mathf.Clamp01((1.25f - Cam.aspect) / 0.75f);
 
         Vector3 Target(Vector3 p, float speedFactor)
         {
             float pb = Portrait;
-            // low over-the-shoulder chase cam: the kid fills the lower third, the skyline the rest
+            // low over-the-shoulder chase cam, kid in the lower third and skyline above
             var offRun = Vector3.Lerp(new Vector3(0, 2.05f, -3.5f), new Vector3(0, 2.6f, -4.6f), pb);
             offRun.z -= speedFactor * 0.6f;
             var offTitle = Vector3.Lerp(new Vector3(2.4f, 1.3f, -5.2f), new Vector3(2.2f, 1.4f, -6.2f), pb);
@@ -74,12 +76,11 @@ namespace Ghuri
         public void Tick(float dt, Vector3 player, float speed, float lateralVel, bool grounded, float maxSpeed)
         {
             float sf = Mathf.Clamp01((speed - 9f) / Mathf.Max(1f, maxSpeed - 9f));
-            // vertical follow: slow while airborne so jumps read as jumps
-            // vertical follow: slow on the way up so jumps read as jumps, quicker once the kid drops below the
-            // framing line (big drops, wall-run exits) so a landing or roll never happens under the screen edge
+            // Vertical follow is lazy on the way up so jumps feel like jumps, and quicker once the kid
+            // drops below the framing line (big drops, wall-run exits) so landings stay on screen.
             float yRate = grounded ? (player.y < _y - 0.2f ? 14f : 6f) : (player.y < _y - 0.3f ? 4.5f : 1.6f);
             float yGoal = player.y;
-            // climbing: look over the ledge straight away, so its face never fills the screen
+            // when climbing, get up over the ledge quickly or the wall fills the whole screen
             if (!float.IsNaN(_climbTo)) { yGoal = _climbTo; yRate = 11f; }
             _y = Mathf.Lerp(_y, yGoal, 1f - Mathf.Exp(-yRate * dt));
             _wall = Mathf.MoveTowards(_wall, _wallTarget, dt * 3.5f);
@@ -87,12 +88,12 @@ namespace Ghuri
             if (player.y < _y - 0.6f) _y = player.y + 0.6f; // keep falls and landing rolls in frame
 
             var target = Target(player, sf);
-            // wall run: step out from the wall so the kid is seen against it, and a touch higher
+            // on a wall run, step away from the wall and up a little so the kid is framed against it
             target.x -= _wallSide * 0.9f * wb;
             target.y += 0.25f * wb;
             _pos.x = Mathf.Lerp(_pos.x, target.x, 1f - Mathf.Exp(-8f * dt));
             _pos.y = Mathf.Lerp(_pos.y, target.y, 1f - Mathf.Exp(-10f * dt));
-            _pos.z = target.z; // locked to the player so speed never makes the camera lag
+            _pos.z = target.z; // no smoothing on z, otherwise the camera falls behind at high speed
 
             _roll = Mathf.Lerp(_roll, -lateralVel * 0.55f, 1f - Mathf.Exp(-10f * dt));
             _fovKick = Mathf.MoveTowards(_fovKick, 0f, dt * 18f);
@@ -117,8 +118,9 @@ namespace Ghuri
             fov = Mathf.Lerp(fov, Mathf.Lerp(52f, 68f, pb), TitleBlend);
             Cam.fieldOfView = fov;
 
-            // never let the kid's feet leave the bottom of the screen: if they sit below the frame (a big drop,
-            // a landing roll, a fall off a wall run), tip the camera down by exactly as much as is needed
+            // Last-resort framing fix. If the kid's feet end up below the bottom edge (big drop, landing
+            // roll, falling off a wall run), pitch down by just enough to bring them back in. It snaps
+            // down immediately and eases back up.
             float need = 0f;
             if (TitleBlend < 0.5f)
             {

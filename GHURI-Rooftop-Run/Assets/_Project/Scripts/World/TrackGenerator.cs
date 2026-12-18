@@ -69,8 +69,8 @@ namespace Ghuri
     }
 
     /// <summary>
-    /// Builds the rooftop track ahead of the player from hand-made chunks (ChunkLibrary) picked by the
-    /// DifficultyProfile, and recycles everything behind the player into pools.
+    /// Lays the track out ahead of the player from the hand-made chunks in ChunkLibrary, chosen by
+    /// DifficultyProfile, and hands everything that falls behind back to its pool.
     /// </summary>
     public class TrackGenerator
     {
@@ -86,7 +86,7 @@ namespace Ghuri
         readonly List<WallZone> _walls = new List<WallZone>(4);
         Pool _runWallL, _runWallR;
         bool _forceBreather;
-        /// <summary>Test switch (-ghparkour): ledges and wall runs from the start, often.</summary>
+        /// <summary>Test switch (-ghparkour): frequent ledges and wall runs right from the start.</summary>
         public bool ParkourTest;
 
         readonly Stack<Roof> _roofFree = new Stack<Roof>(32);
@@ -95,17 +95,17 @@ namespace Ghuri
         readonly Stack<Prop> _propFree = new Stack<Prop>(128);
 
         Pool[] _buildingPools, _neighbourPools, _tokenPools;
-        Pool _tank, _parapet, _dish, _laundry, _plank, _kiteWind, _wire, _flockPool;
+        Pool _tank, _parapet, _dish, _laundry, _plank, _kiteWind, _flockPool;
         Pool _drums, _plant, _stair, _tankSmall, _sideLaundry, _decal;
         Pool _crates, _bench, _buckets, _antenna, _dishSmall, _deck;
         Pool[] _plinths, _patches, _grime;
         readonly int[] _lastCluster = { -1, -1 };
 
-        /// <summary>The themed prop groups a rooftop side gets (the guide's "small, coherent arrangement").</summary>
+        /// <summary>Themed prop groups for the strip beside the lanes, so each side reads as one small, coherent scene.</summary>
         enum Cluster { WaterCorner, Storage, Sitting, Utility, Garden, Count }
         float[] _neighbourHalfWidth;
 
-        /// <summary>One rooftop look: kit style + floor/wall/facade materials, in one of three districts.</summary>
+        /// <summary>One rooftop look (kit style plus floor, wall and facade materials), belonging to one of three districts.</summary>
         class RoofVariant
         {
             public Kit.RoofStyle style;
@@ -134,7 +134,6 @@ namespace Ghuri
         float _windZoneEnd = -1f;
         bool _tutorial;
         float _distanceOffset;     // track z -> run distance
-        float _speedHint;
 
         public float LaneWidth => _cfg.laneWidth;
         public float LaneX(int lane) => (lane - 1) * _cfg.laneWidth;
@@ -155,7 +154,7 @@ namespace Ghuri
             var a = _assets;
             var kitRng = new System.Random(4242);
 
-            // runnable rooftops: 12 looks in 3 districts (floor, wall paint, wall type, railings, terrace, facade)
+            // 12 runnable rooftop looks, four per district, mixing floor, wall paint and type, terrace and facade
             int facades = Mathf.Max(1, a.facadeMats.Length);
             var P = Kit.WallStyle.Plaster; var B = Kit.WallStyle.Brick; var R = Kit.WallStyle.Railing;
             //            district, left, right, floor, wall, pillars, terrace side, hut, tank
@@ -202,7 +201,7 @@ namespace Ghuri
             var decalMesh = Kit.DecalQuad(1.6f, 0.9f, 0.22f, 0.78f);
             _decal = new Pool("Graffiti", 6, () => PoolFactory.MeshObject("Graffiti", decalMesh, a.decalMat, _root));
 
-            // decor props (Tripo), sized in metres
+            // decor props from the Tripo models; the numbers are target heights in metres
             var blob = _models.Blob;
             _drums = new Pool("Drums", 10, () => PropFactory.Make("Drums", a.drumsModel, a.drumsMat, 0.95f, _root, blob, a.fxSoft, 1.15f, 1.3f));
             _plant = new Pool("Plant", 14, () => PropFactory.Make("Plant", a.plantModel, a.plantMat, 0.8f, _root, blob, a.fxSoft, 1.2f, 0.7f));
@@ -215,7 +214,7 @@ namespace Ghuri
             _dishSmall = new Pool("DishDecor", 4, () => PropFactory.Make("DishDecor", a.dishModel, a.dishMat, 0.95f, _root, blob, a.fxSoft, 0.9f, 1.0f));
             var deckMesh = Kit.Deck(Models.RoofHalfWidth * 2f - 0.6f, 3.1f);
             _deck = new Pool("Deck", 3, () => PoolFactory.MeshObject("Deck", deckMesh, new[] { a.woodMat }, _root));
-            // the grime layer: several weathering variants, one transparent mesh per roof
+            // grime layer: eight weathering variants, one transparent mesh per roof, no shadows
             if (a.grimeMat != null)
             {
                 _grime = new Pool[8];
@@ -242,7 +241,7 @@ namespace Ghuri
                 _patches[i] = new Pool("Patch", 3, () => PoolFactory.MeshObject("Patch", patchMesh, new[] { fm }, _root));
             }
 
-            // neighbour buildings: kit blocks with a few props on their roofs, baked into each variant
+            // neighbour buildings: kit blocks, each variant with its own fixed handful of roof props
             _neighbourPools = new Pool[6];
             _neighbourHalfWidth = new float[_neighbourPools.Length];
             for (int i = 0; i < _neighbourPools.Length; i++)
@@ -276,7 +275,6 @@ namespace Ghuri
             var plankMesh = Kit.Plank();
             _plank = new Pool("Plank", 6, () => PoolFactory.MeshObject("Plank", plankMesh, new[] { a.woodMat }, _root));
             _kiteWind = new Pool("KiteWind", 2, () => PoolFactory.MeshObject("KiteWind", _models.KiteWind, _assets.worldEmissive, _root));
-            _wire = new Pool("Wire", 10, () => PoolFactory.MeshObject("Wire", _models.Wire, w, _root));
             _flockPool = new Pool("Pigeons", 4, CreateFlock);
             for (int i = 0; i < 32; i++) { _roofFree.Push(new Roof()); }
             for (int i = 0; i < 128; i++) { _obsFree.Push(new Obstacle()); _propFree.Push(new Prop()); }
@@ -354,7 +352,7 @@ namespace Ghuri
             _district = 0;
             _districtLeft = 10;
             for (int i = 0; i < _recent.Length; i++) _recent[i] = -1;
-            // a long starting roof behind and under the player
+            // one long first roof under the player, reaching 30 m back behind the start
             AddRoof(-30f, 0f, 0f, 7, true);
             _spawnZ = 0f;
             SpawnUntil(0f);
@@ -363,7 +361,6 @@ namespace Ghuri
         public void Tick(float playerZ, float runDistance, float speed, float dt, bool kiteWind, Vector3 playerPos)
         {
             _distanceOffset = runDistance - playerZ;
-            _speedHint = speed;
             SpawnUntil(playerZ);
             Recycle(playerZ);
             AnimateTokens(dt, kiteWind, playerPos);
@@ -407,7 +404,7 @@ namespace Ghuri
             return false;
         }
 
-        /// <summary>A wall-run gap starting within range ahead of z (for the test autopilot).</summary>
+        /// <summary>A wall-run gap starting within range ahead of z. Only the test autopilot asks for this.</summary>
         public bool WallRunAhead(float z, float range, out int side)
         {
             for (int i = 0; i < _walls.Count; i++)
@@ -482,19 +479,19 @@ namespace Ghuri
                     }
                     else if (dist > _diff.tutorialDistance * pt && special < (ParkourTest ? 0.6 : 0.21) && _lastH < 1.0f)
                     {
-                        // a ledge: the next roof is a storey-and-a-bit higher, flush; jump and pull yourself up
+                        // ledge: the next roof sits flush but 1.3-1.8 m higher, so you jump and pull yourself up
                         newH = _lastH + 1.3f + (float)_rng.NextDouble() * 0.5f;
                         AddHint(_spawnZ - 2f, "climb");
-                        // tokens lead up the ledge
+                        // a short token staircase shows the way up
                         for (int k = 0; k < 3; k++) AddToken(1, _spawnZ - 3.2f + k * 1.6f, _lastH + 1.2f + k * 0.55f, false);
                         _forceBreather = true;
                     }
                     else if (r < _diff.GapChance(dist) && dist > 90f)   // no gaps in the first ~10 s of any run
                     {
-                        // never a crack you could step over: a gap is always clearly a jump
+                        // never a crack you could step over; a gap should always read as a jump
                         float frac = Mathf.Max(MinGapFraction, _diff.GapFraction(dist));
                         gap = Mathf.Max(Mathf.Max(_diff.minGap, MinJumpGap), jumpDist * frac);
-                        // step up only on short gaps (you are still rising), steps down any time.
+                        // Step up only over short gaps, where you're still rising at the far edge; step down any time.
                         // Low roofs lean towards stepping up so the skyline doesn't sink over a long run.
                         double s = _rng.NextDouble();
                         double upChance = _lastH < -0.6f ? 0.6 : 0.3;
@@ -531,7 +528,7 @@ namespace Ghuri
                         t.position = new Vector3(LaneX(l), _lastH, _spawnZ);
                         t.localScale = new Vector3(1f, 1f, gap);
                         AddRoofRecord(_spawnZ, _spawnZ + gap, _lastH, 1 << l, t, _plank);
-                        // tokens along the plank
+                        // a token line down the plank pulls you onto it
                         for (float z = _spawnZ + 0.8f; z < _spawnZ + gap - 0.4f; z += 1.6f)
                             AddToken(l, z, _lastH + 0.9f, false);
                     }
@@ -539,11 +536,11 @@ namespace Ghuri
                 }
                 else if (_walls.Count > 0 && Mathf.Abs(_walls[_walls.Count - 1].z0 - _spawnZ) < 0.01f)
                 {
-                    // wall run: its tokens are laid by AddWallRun
+                    // wall run: AddWallRun already laid its tokens
                 }
                 else
                 {
-                    // token arc over the gap in the middle lane, following the jump
+                    // token arc over the gap in the middle lane, traced along the jump curve
                     float mid = _spawnZ + gap * 0.5f;
                     for (int k = -2; k <= 2; k++)
                     {
@@ -575,7 +572,7 @@ namespace Ghuri
             else if (_forceBreather || _rng.NextDouble() < _diff.BreatherChance(dist)
                      || (dist < _diff.tutorialDistance + 60f && _chunkIndex % 2 == 0))   // the opening of every run: every other roof is calm
             {
-                // a calm roof after a climb or a wall run, so the landing is never a blind obstacle
+                // calm roof after a climb or wall run, so you never land blind into an obstacle
                 chunk = ChunkLibrary.Breather;
                 _forceBreather = false;
             }
@@ -598,8 +595,8 @@ namespace Ghuri
         }
 
         /// <summary>
-        /// The next rooftop look: from the current district (it changes every 8-14 roofs), never one of the last
-        /// three, and now and then a look from a neighbouring district so the change is gradual.
+        /// Picks the next rooftop look from the current district (which changes every 8-14 roofs), skipping the
+        /// last three used. 15% of picks come from a random district instead, so changeovers feel gradual.
         /// </summary>
         RoofVariant PickVariant()
         {
@@ -636,7 +633,7 @@ namespace Ghuri
         {
             var all = ChunkLibrary.All;
             int n = 0;
-            tier = Mathf.Max(1, tier); // after the tutorial, the opening stretch uses tier 1 (not only breathers)
+            tier = Mathf.Max(1, tier); // the opening stretch after the tutorial gets tier 1 chunks, not just breathers
             int minTier = Mathf.Max(1, tier - 1);
             for (int i = 0; i < all.Length && n < _candidates.Length; i++)
             {
@@ -719,7 +716,7 @@ namespace Ghuri
                 }
             }
 
-            // inside a Kite Wind zone: a high line of tokens to glide through
+            // inside a Kite Wind zone, a high token line to glide through
             if (z0 < _windZoneEnd)
             {
                 for (float z = z0 + 1f; z < Mathf.Min(z0 + Models.ChunkLength, _windZoneEnd); z += 2.5f)
@@ -741,13 +738,13 @@ namespace Ghuri
                 t.localScale = new Vector3(1f, 1f, len / Kit.RunWallSeg);
                 AddProp(t, pool, z + len);
             }
-            // graffiti on the wall, at running height, as a "this way" sign
+            // graffiti at running height doubles as a "this way" sign
             var g = _decal.Get();
             g.position = new Vector3(x - side * 0.02f, h + 1.0f, z0 + gap * 0.5f);
             g.rotation = Quaternion.Euler(0, side < 0 ? -90f : 90f, 0);
             g.localScale = Vector3.one * 1.5f;
             AddProp(g, _decal, z0 + gap);
-            // tokens: into the wall lane before the edge, then along the wall
+            // tokens steer you into the wall lane before the edge, then arc along the wall
             int lane = side < 0 ? 0 : 2;
             for (float z = z0 - 7f; z < z0; z += 1.75f) AddToken(lane, z, h + 0.9f, false);
             for (float z = z0 + 1.2f; z < z0 + gap - 0.6f; z += 1.6f)
@@ -758,7 +755,7 @@ namespace Ghuri
             AddHint(z0 - 4f, "wallrun");
         }
 
-        // A gap narrower than this reads as a crack you could step over, and running into it felt like a bump.
+        // Anything narrower reads as a crack you could step over, and running into one felt like hitting a bump.
         const float MinJumpGap = 2.6f, MinGapFraction = 0.42f;
 
         /// <summary>Test switch (-ghcluster N): every rooftop side gets cluster N.</summary>
@@ -788,12 +785,12 @@ namespace Ghuri
             }
         }
 
-        /// <summary>Put one prop at (side, z) beside the lanes. x is measured from the lane edge out to the wall.</summary>
+        /// <summary>Places one pooled prop beside the lanes. inset is measured in from the inner face of the side wall.</summary>
         void Put(Pool pool, int side, float inset, float z, float y, float scale, float yaw, float keep = 2f)
         {
             if (pool == null) return;
             var t = pool.Get();
-            float wallIn = Models.RoofHalfWidth - Kit.WallW;          // inner face of the side wall
+            float wallIn = Models.RoofHalfWidth - Kit.WallW;          // |x| of the wall's inner face
             t.position = new Vector3(side * (wallIn - inset), y, z);
             t.rotation = Quaternion.Euler(0, yaw, 0);
             t.localScale = Vector3.one * scale;
@@ -803,8 +800,8 @@ namespace Ghuri
         float Yaw(float baseYaw, float jitter) => baseYaw + (float)(_rng.NextDouble() * 2 - 1) * jitter;
 
         /// <summary>
-        /// One themed group of props, packed along the wall from z (about 4-5 m long), sometimes on a raised tiled
-        /// platform. Everything stays outside |x| = 2.7 so the three lanes read clearly.
+        /// One themed prop group, about 4-5 m long, packed along the wall from z and sometimes raised on a tiled
+        /// plinth. Everything stays outside |x| = 2.7 so the three lanes stay readable.
         /// </summary>
         void PlaceCluster(int side, int kind, float z, float h, bool small = false)
         {
@@ -818,10 +815,10 @@ namespace Ghuri
                 AddProp(p, _plinths[fi], z + 5.2f);
                 y = h + 0.26f;
             }
-            float face = side < 0 ? 90f : -90f;   // a prop "facing" the lanes
+            float face = side < 0 ? 90f : -90f;   // yaw that turns a prop to face the lanes
             switch ((Cluster)kind)
             {
-                case Cluster.WaterCorner:   // the guide's rooftop A: water tank, two plants (laundry hangs nearby)
+                case Cluster.WaterCorner:   // rooftop A from the art guide: water tank and plants, laundry nearby
                     Put(_tankSmall, side, 0.45f, z + 0.8f, y, 0.7f, Yaw(0, 180));
                     Put(_plant, side, 0.4f, z + 2.3f, y, 0.95f, Yaw(0, 180));
                     if (!small) Put(_plant, side, 0.55f, z + 3.2f, y, 0.75f, Yaw(0, 180));
@@ -854,8 +851,7 @@ namespace Ghuri
             }
         }
 
-        /// <summary>Yaw that lines the bench model's long side up with the wall (checked in the screenshots).</summary>
-        const float BenchYaw = 90f;   // the Tripo bench is long along its x axis
+        const float BenchYaw = 90f;   // the Tripo bench is long along x; this lines it up with the wall
 
         void AddArc(int lane, float zc, float h, float obstacleTop)
         {
@@ -879,10 +875,10 @@ namespace Ghuri
                 AddProp(g, gp, z0 + Models.ChunkLength);
             }
 
-            // props along both walls, outside the lanes, so every rooftop looks lived in
+            // props along both walls, clear of the lanes, so every roof looks lived in
             for (int side = -1; side <= 1; side += 2)
             {
-                // laundry hung along the wall, and big potted plants standing on top of it
+                // laundry strung along the wall, and potted plants on the wall top where it's flat
                 if (_rng.NextDouble() < 0.5)
                 {
                     var lt = _sideLaundry.Get();
@@ -908,7 +904,7 @@ namespace Ghuri
                 if (flatTop && _rng.NextDouble() < 0.35)
                 {
                     var g = _decal.Get();
-                    // between pillars; never behind the terrace stair hut (z 3-6.4)
+                    // snap to the gaps between pillars, and keep clear of the stair hut (z 3-6.4)
                     bool hutHere = _cur.style.terraceSide == side && _cur.style.hut;
                     float gz = z0 + 5f * (hutHere ? 2 + _rng.Next(2) : 1 + _rng.Next(3));
                     float face = WallX(side) - side * (Kit.WallW * 0.5f + 0.012f);
@@ -917,7 +913,7 @@ namespace Ghuri
                     AddProp(g, _decal, gz + 1f);
                 }
 
-                // the terrace: a tank up on its stand and a few pots and drums
+                // terrace dressing: a tank up on its stand, plus a few pots and drums
                 if (_cur.style.terraceSide == side)
                 {
                     if (_cur.style.tankStand)
@@ -941,7 +937,7 @@ namespace Ghuri
                     }
                 }
 
-                // a themed cluster beside the lanes (outside them); on a terrace side the terrace has its own set
+                // a themed cluster beside the lanes; terrace sides skip it since the terrace is already dressed
                 if (_cur.style.terraceSide != side)
                 {
                     int kind = PickCluster(side);
@@ -953,7 +949,7 @@ namespace Ghuri
                 }
             }
 
-            // floor variety laid into the route: wooden decking or a repaired patch of another floor (visual only)
+            // floor variety in the running area: wooden decking or a patched repair. Visual only, no collision.
             double fr = _rng.NextDouble();
             if (fr < 0.28)
             {
@@ -981,14 +977,14 @@ namespace Ghuri
                     int v = _rng.Next(_neighbourPools.Length);
                     var pool = _neighbourPools[v];
                     var t = pool.Get();
-                    // neighbours crowd right up to the path, mostly near our roof level (Old Dhaka is dense)
+                    // Old Dhaka is dense: neighbours crowd right up to the route, mostly close to our roof height
                     float x = side * (Models.RoofHalfWidth + _cur.Extra(side) + _neighbourHalfWidth[v] + 0.25f + (float)_rng.NextDouble() * 1.5f);
                     float y = h + (float)(_rng.NextDouble() * 5.0 - 3.2);
                     float z = z0 + k * 10.5f + (float)_rng.NextDouble() * 2f;
                     t.position = new Vector3(x, y, z);
                     AddProp(t, pool, z + 14f);
                 }
-                // midground: a second, taller row further out, so the gap to the painted skyline is filled
+                // a second, taller row further out fills the gap between us and the painted skyline
                 {
                     int v = _rng.Next(_neighbourPools.Length);
                     var pool = _neighbourPools[v];
@@ -999,17 +995,6 @@ namespace Ghuri
                     t.position = new Vector3(x, y, z);
                     AddProp(t, pool, z + 24f);
                 }
-            }
-            // overhead wires are painted into the skyline backdrop; none in 3D
-            int wires = 0;
-            for (int i = 0; i < wires; i++)
-            {
-                var t = _wire.Get();
-                float z = z0 + 3f + (float)_rng.NextDouble() * 14f;
-                t.position = new Vector3(0, h + 6.6f + (float)_rng.NextDouble() * 1.5f, z);
-                t.rotation = Quaternion.Euler(0, (float)(_rng.NextDouble() * 30 - 15), (float)(_rng.NextDouble() * 6 - 3));
-                t.localScale = new Vector3(9.5f, 1f + (float)_rng.NextDouble(), 1f);
-                AddProp(t, _wire, z + 3f);
             }
         }
 
@@ -1109,7 +1094,7 @@ namespace Ghuri
                 if (dz > 60f) continue;
                 if (kiteWind && !t.kiteWind && dz < 8f && dz > -1f)
                 {
-                    // Kite Wind magnet
+                    // Kite Wind draws nearby tokens in like a magnet
                     t.x = Mathf.MoveTowards(t.x, playerPos.x, dt * 10f);
                     t.y = Mathf.MoveTowards(t.y, playerPos.y + 0.9f, dt * 10f);
                 }
@@ -1132,7 +1117,7 @@ namespace Ghuri
                     }
                     else
                     {
-                        // idle pecking
+                        // little pecking bob while they wait
                         for (int b = 0; b < f.birds.Length; b++)
                         {
                             var lp = f.birds[b].localPosition;
@@ -1220,7 +1205,7 @@ namespace Ghuri
             Recycle(float.MaxValue);
         }
 
-        /// <summary>Floating origin: move every live object back by dz.</summary>
+        /// <summary>Floating origin: shifts everything live back by dz so coordinates stay small on long runs.</summary>
         public void Shift(float dz)
         {
             var d = new Vector3(0, 0, dz);

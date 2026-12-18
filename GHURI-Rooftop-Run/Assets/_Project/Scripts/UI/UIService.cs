@@ -28,11 +28,11 @@ namespace Ghuri
         int _lastTokens = -1;
         float _kitePulse;
 
-        /// <summary>A command from an on-screen button, and the jump button held / released.</summary>
+        /// <summary>Fired by the on-screen buttons. TouchHold tracks the jump button going down and up.</summary>
         public event System.Action<GameCommand> TouchCommand;
         public event System.Action<bool> TouchHold;
 
-        /// <summary>Show the on-screen buttons (touch devices; turned on at the first touch).</summary>
+        /// <summary>On-screen buttons for touch devices. Switched on the first time the player touches the screen.</summary>
         public bool ShowTouch
         {
             get => _touch.gameObject.activeSelf;
@@ -54,7 +54,7 @@ namespace Ghuri
         {
             UIFactory.Font = assets.font != null ? assets.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-            // event system for buttons
+            // the buttons need an EventSystem in the scene
             var es = new GameObject("EventSystem");
             es.transform.SetParent(parent, false);
             es.AddComponent<EventSystem>();
@@ -93,11 +93,11 @@ namespace Ghuri
             UIFactory.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -520), new Vector2(1000, 60));
 
             Outline(sub);
-            // plum backing panels so the title texts read against the bright sunset sky and pale roofs
+            // plum panels behind the title text, otherwise it gets lost against the sunset sky and pale roofs
             var subBack = Panel("SubtitleBack", _titleTop, new Vector2(0.5f, 1f), new Vector2(0, -520), new Vector2(760, 64), new Color(0.16f, 0.07f, 0.22f, 0.85f), new Vector2(0.5f, 0.5f));
             subBack.SetSiblingIndex(sub.transform.GetSiblingIndex());
             foreach (var img in subBack.GetComponentsInChildren<Image>()) img.raycastTarget = false;
-            // TAP TO RUN: the same solid gold button as RUN AGAIN (visual only: a tap anywhere starts the run)
+            // Styled like RUN AGAIN but purely visual; a tap anywhere on the title starts the run.
             _tapButton = UIFactory.Image("TapToRunButton", _titleBottom, Gold, UIFactory.Rounded);
             _tapButton.raycastTarget = false;
             UIFactory.Place(_tapButton.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 470), new Vector2(760, 150), new Vector2(0.5f, 0.5f));
@@ -151,7 +151,7 @@ namespace Ghuri
             pause.GetComponent<Image>().sprite = UIFactory.Circle;
             UIFactory.Place((RectTransform)pause.transform, new Vector2(1, 1), new Vector2(-30, -30), new Vector2(124, 124), new Vector2(1, 1));
 
-            // Kite Wind: a ring that empties around a big kite, top centre
+            // Kite Wind meter, top centre. The ring drains as the power-up runs out.
             _windRoot = UIFactory.Rect("KiteWind", _hud.transform);
             UIFactory.Place(_windRoot, new Vector2(0.5f, 1), new Vector2(0, -40), new Vector2(170, 170), new Vector2(0.5f, 1));
             var wbg = UIFactory.Image("Back", _windRoot, panelBg, null);
@@ -172,7 +172,7 @@ namespace Ghuri
             Outline(wl);
             _windRoot.gameObject.SetActive(false);
 
-            // touch buttons: steer bottom left, jump / slide bottom right (swipes still work everywhere)
+            // Touch buttons: steering bottom left, jump and slide bottom right. Swipes still work anywhere.
             _touch = UIFactory.Rect("Touch", _hud.transform);
             UIFactory.Stretch(_touch);
             TouchButton("Left", new Vector2(0, 0), new Vector2(40, 60), 90f, GameCommand.Left);
@@ -318,7 +318,7 @@ namespace Ghuri
         public void ShowGameOver(int score, int distance, int tokens, int best, bool newBest)
         {
             Show(_over, true);
-            _hintAlpha = 0; _hint.text = ""; _hintText = null;   // a tutorial hint must not show through the card
+            _hintAlpha = 0; _hint.text = ""; _hintText = null;   // don't let a tutorial hint bleed through the card
             _overScore.text = score.ToString();
             _overDistance.text = distance + " m";
             _overTokens.text = tokens.ToString();
@@ -386,7 +386,7 @@ namespace Ghuri
 
         public void Tick(float dt)
         {
-            // fit menus to short (landscape) screens
+            // scale the menus down on short screens, e.g. a phone held in landscape
             float k = Mathf.Clamp(_safe.rect.height / 1750f, 0.5f, 1f);
             var ks = new Vector3(k, k, 1f);
             _titleTop.localScale = ks; _titleBottom.localScale = ks; _pauseCol.localScale = ks; _overCard.localScale = ks;
@@ -399,7 +399,7 @@ namespace Ghuri
             if (_hud.gameObject.activeSelf)
             {
                 var c = _hint.color; c.a = _hintAlpha; _hint.color = c;
-                // kite counter pops when a kite is collected; the Kite Wind kite bobs
+                // pop the kite counter on each pickup, and keep the Kite Wind icon bobbing
                 _kitePulse = Mathf.MoveTowards(_kitePulse, 0f, dt * 5f);
                 float kp = 1f + 0.18f * _kitePulse * _kitePulse;
                 _kiteIcon.rectTransform.localScale = new Vector3(kp, kp, 1f);
