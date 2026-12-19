@@ -52,7 +52,9 @@ Shader "GHURI/Backdrop"
             #define LOOP_START 0.0643   // the paintings loop over [LOOP_START, 1); must match tools/make-backdrop.ps1
             #define HALF_W     0.5      // painting widths across one half-arc
             #define SWAP_SOFT  0.035    // how soft the edge between two districts is, in painting widths
-            #define SUN_V      0.62     // height of the sun on the painting
+            // Height of the sun on the painting. The tallest landmarks (the clock tower, the minaret) reach about
+            // v = 0.78, so the disc sits just above every roofline and never draws over a building.
+            #define SUN_V      0.865
             #define DEG_U      65.0     // degrees across one half-arc
             #define DEG_V      55.7     // degrees from the bottom to the top of the painting
 
@@ -100,7 +102,7 @@ Shader "GHURI/Backdrop"
                 float du = (x - _GH_BackdropPan.y) * DEG_U, dv = (v - SUN_V) * DEG_V;
                 float r2 = du * du + dv * dv;
                 half disc = (half)(1.0 - smoothstep(1.5, 1.9, sqrt(r2)));
-                half glare = (half)exp(-r2 / 30.0);
+                half glare = (half)exp(-r2 / 18.0);
                 half glow = (half)exp(-(du * du / 200.0 + dv * dv / 60.0));
                 half3 sun = half3(1.0h, 0.93h, 0.78h);
                 col = lerp(col, sun, saturate(disc + glare * 0.7h));
