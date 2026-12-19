@@ -38,8 +38,8 @@ namespace Ghuri
 
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(0.86f);
-            bloom.intensity.Override(0.85f);
+            bloom.threshold.Override(0.95f);   // only the sun, kites and glows bloom, not the whole bright sky
+            bloom.intensity.Override(0.65f);
             bloom.scatter.Override(0.68f);
             bloom.tint.Override(new Color(1f, 0.82f, 0.68f));
             bloom.highQualityFiltering.Override(false);
@@ -50,7 +50,7 @@ namespace Ghuri
 
             var ca = profile.Add<ColorAdjustments>(true);
             ca.postExposure.Override(0.12f);
-            ca.contrast.Override(22f);
+            ca.contrast.Override(28f);
             ca.saturation.Override(24f);
             ca.colorFilter.Override(new Color(1f, 0.96f, 0.95f));
 

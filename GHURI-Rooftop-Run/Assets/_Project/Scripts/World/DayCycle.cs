@@ -45,21 +45,21 @@ namespace Ghuri
                 skyTop = Palette.Hex("#C9A2B2"), skyHorizon = Palette.Hex("#F3C59B"), fog = Palette.Hex("#E9BE9C"),
                 light = Palette.Hex("#FFE2B8"), ambSky = Palette.Hex("#C7B3CC"), ambGround = Palette.Hex("#8A6A5E"),
                 sun = Palette.Hex("#FFC98A"), silhouette = Palette.Hex("#9A6A78"), backdrop = Color.white,
-                fogStart = 38f, fogEnd = 150f, night = 0f
+                fogStart = 52f, fogEnd = 165f, night = 0f
             };
             _sunset = new Key
             {
                 skyTop = Palette.Hex("#4E3C86"), skyHorizon = Palette.Hex("#F0707F"), fog = Palette.Hex("#D9728A"),
                 light = Palette.Hex("#FFB59E"), ambSky = Palette.Hex("#A27BB0"), ambGround = Palette.Hex("#5E3E58"),
                 sun = Palette.Hex("#FF8A7A"), silhouette = Palette.Hex("#6E3D6E"), backdrop = Palette.Hex("#E7B8C4"),
-                fogStart = 28f, fogEnd = 125f, night = 0.25f
+                fogStart = 44f, fogEnd = 150f, night = 0.25f
             };
             _night = new Key
             {
                 skyTop = Palette.Hex("#0C0B26"), skyHorizon = Palette.Hex("#3C2F70"), fog = Palette.Hex("#2B2658"),
                 light = Palette.Hex("#8E9BE0"), ambSky = Palette.Hex("#5A5AA0"), ambGround = Palette.Hex("#2A2448"),
                 sun = Palette.Hex("#3A3A80"), silhouette = Palette.Hex("#1C1838"), backdrop = Palette.Hex("#3B3870"),
-                fogStart = 22f, fogEnd = 115f, night = 1f
+                fogStart = 36f, fogEnd = 140f, night = 1f
             };
             Shader.SetGlobalVector(IdLightDir, LightDir);
             Shader.SetGlobalVector(IdSunDir, new Vector3(-0.25f, 0.12f, 1f).normalized);

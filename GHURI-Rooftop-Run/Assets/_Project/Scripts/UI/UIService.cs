@@ -116,7 +116,7 @@ namespace Ghuri
 
             // ---------------- HUD
             _hud = MakeScreen("HUD");
-            var panelBg = new Color(0.16f, 0.07f, 0.22f, 0.62f);
+            var panelBg = new Color(0.13f, 0.05f, 0.18f, 0.84f);   // dark enough to stay plum over a bright sunset sky
 
             // score panel, top left: trophy, score, best
             _scorePanel = Panel("ScorePanel", _hud.transform, new Vector2(0, 1), new Vector2(30, -30), new Vector2(500, 176), panelBg, new Vector2(0, 1));
@@ -254,6 +254,9 @@ namespace Ghuri
             // a rounded plum panel with a thin gold rim
             var rim = UIFactory.Image(name, parent, new Color(1f, 0.82f, 0.25f, 0.55f), UIFactory.Rounded);
             UIFactory.Place(rim.rectTransform, anchor, pos, size, pivot);
+            // the rim is a whole rounded shape under the fill, so a see-through fill would show gold through it
+            // and turn olive; keep the fill nearly opaque
+            bg.a = Mathf.Max(bg.a, 0.93f);
             var fill = UIFactory.Image("Fill", rim.rectTransform, bg, UIFactory.Rounded);
             UIFactory.Stretch(fill.rectTransform, 3, 3, 3, 3);
             return rim.rectTransform;

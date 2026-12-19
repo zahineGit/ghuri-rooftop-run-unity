@@ -23,7 +23,12 @@ namespace Ghuri
         {
             _cam = cam;
             _dust = MakeSystem("Dust", parent, a.fxSoft, 64, 0.6f);
-            _sparkle = MakeSystem("Sparkle", parent, a.fxSoft, 96, 0.45f);
+            _sparkle = MakeSystem("Sparkle", parent, a.fxGlow != null ? a.fxGlow : a.fxSoft, 96, 0.45f);
+            // pickup sparks are short bright streaks, not soft blobs
+            var spr = _sparkle.GetComponent<ParticleSystemRenderer>();
+            spr.renderMode = ParticleSystemRenderMode.Stretch;
+            spr.velocityScale = 0.045f;
+            spr.lengthScale = 1f;
             _debris = MakeSystem("Debris", parent, a.fxSolid, 48, 1.2f, 1.6f);
             _speed = MakeSystem("SpeedLines", parent, a.fxSolid, 96, 0.35f);
             var sr = _speed.GetComponent<ParticleSystemRenderer>();
@@ -126,22 +131,25 @@ namespace Ghuri
 
         public void Dust(Vector3 feet, int count, float spread)
         {
-            var c = new Color(0.95f, 0.85f, 0.75f, 0.55f);
+            // low, thin puffs kicked back along the ground; big bright ones read as blurry blobs on screen
+            var c = new Color(0.86f, 0.74f, 0.64f, 0.28f);
             for (int i = 0; i < count; i++)
             {
                 float a = Random.value * Mathf.PI * 2f;
-                var v = new Vector3(Mathf.Cos(a) * spread, 0.4f + Random.value * 0.6f, Mathf.Sin(a) * spread - 1f);
-                Emit(_dust, feet + new Vector3(0, 0.1f, 0), v, c, 0.35f + Random.value * 0.3f, 0.45f + Random.value * 0.25f);
+                var v = new Vector3(Mathf.Cos(a) * spread, 0.25f + Random.value * 0.35f, Mathf.Sin(a) * spread - 1.5f);
+                Emit(_dust, feet + new Vector3(0, 0.06f, 0), v, c, 0.18f + Random.value * 0.18f, 0.35f + Random.value * 0.2f);
             }
         }
 
         public void TokenPop(Vector3 pos, int chain)
         {
             var c = Palette.Kites[chain % Palette.Kites.Length];
-            for (int i = 0; i < 7; i++)
+            // a quick small flash, then a burst of kite-coloured streaks thrown outward and up
+            Emit(_sparkle, pos, Vector3.zero, new Color(1f, 0.97f, 0.9f, 0.8f), 0.45f, 0.1f);
+            for (int i = 0; i < 9; i++)
             {
-                var v = Random.onUnitSphere * 3.2f;
-                Emit(_sparkle, pos, v, i == 0 ? new Color(1, 1, 1, 0.9f) : c, i == 0 ? 0.9f : 0.22f, i == 0 ? 0.18f : 0.4f);
+                var v = Random.onUnitSphere * 5.5f + Vector3.up * 1.5f;
+                Emit(_sparkle, pos, v, i % 3 == 0 ? new Color(1f, 0.95f, 0.75f, 1f) : c, 0.07f, 0.28f + Random.value * 0.12f);
             }
         }
 

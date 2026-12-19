@@ -74,7 +74,7 @@ namespace Ghuri
     /// </summary>
     public class TrackGenerator
     {
-        const float ViewAhead = 120f;
+        const float ViewAhead = 150f;
         const float KeepBehind = 25f;
 
         public readonly List<Roof> Roofs = new List<Roof>(32);

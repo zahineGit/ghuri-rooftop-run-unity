@@ -14,6 +14,8 @@ namespace Ghuri
         Vector3 _pos;
         float _y;
         float _roll;
+        public float CurveLean;   // -1..1 from the curved world; the camera banks gently into the bend
+        float _curveRoll;
         float _fovKick;
         float _shake;
         float _shakeSeed;
@@ -129,7 +131,8 @@ namespace Ghuri
                 need = Mathf.Max(0f, below - (fov * 0.5f - 3f));
             }
             _pitchFix = need > _pitchFix ? need : Mathf.Lerp(_pitchFix, need, 1f - Mathf.Exp(-4f * dt));
-            _t.rotation = rot * Quaternion.Euler(_pitchFix, 0, _roll - _wallSide * 6f * wb);
+            _curveRoll = Mathf.Lerp(_curveRoll, -CurveLean * 2.2f, 1f - Mathf.Exp(-2f * Time.deltaTime));
+            _t.rotation = rot * Quaternion.Euler(_pitchFix, 0, _roll + _curveRoll - _wallSide * 6f * wb);
 
             // The curved world (GhuriBend.hlsl) draws far roofs off to the side and lower than where they
             // really are, so cull with a wider view than the one drawn, or bent roofs at the screen edge

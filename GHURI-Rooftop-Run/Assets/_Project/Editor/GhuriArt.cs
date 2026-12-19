@@ -64,6 +64,11 @@ namespace Ghuri.EditorTools
             GameObject Prop(string n) { if (!System.IO.File.Exists($"{Art}/Props/prop-{n}.fbx")) { Debug.LogWarning("[GHURI] missing prop " + n); return null; } Model($"{Art}/Props/prop-{n}.fbx").SaveAndReimport(); return AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}/Props/prop-{n}.fbx"); }
             Material PropMat(string n) => Lit("Prop_" + n, $"{Art}/Props/prop-{n}_basecolor.jpg", m => m.SetFloat("_Rim", 0.3f));
             a.tankModel = Prop("tank"); a.tankMat = PropMat("tank");
+            // the generated tank texture is a flat toy-like blue; age it into sun-faded, dusty plastic
+            a.tankMat.SetFloat("_Sat", 0.58f);
+            a.tankMat.SetColor("_Tint", new Color(0.86f, 0.86f, 0.9f));
+            a.tankMat.SetFloat("_Macro", 0.4f);
+            a.tankMat.SetFloat("_Spec", 0.08f);
             a.dishModel = Prop("dish"); a.dishMat = PropMat("dish");
             a.drumsModel = Prop("drums"); a.drumsMat = PropMat("drums");
             a.plantModel = Prop("plant"); a.plantMat = PropMat("plant");

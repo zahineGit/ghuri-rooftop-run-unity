@@ -501,6 +501,7 @@ namespace Ghuri
         {
             _player.TickIdle(dt);
             _cam.TitleBlend = 1f;
+            _cam.CurveLean = _env.Swing;
             _cam.Tick(dt, _player.Position, 0f, 0f, true, assets.difficulty.maxSpeed);
             _env.Tick(_cam.Cam.transform.position, _player.Position, _player.Rig.HandPosition, 1f, true);
             _birds.Tick(_player.Position, _cam.Cam.transform.position, 0f, dt);
@@ -585,6 +586,7 @@ namespace Ghuri
             _cam.TitleBlend = _titleBlend * _titleBlend * (3f - 2f * _titleBlend);
             float ground = _track.GroundAt(_player.Lane, _player.Position.z);
             _cam.SetParkour(_player.Climbing, _player.ClimbTop, _player.WallRunning, _player.WallSide);
+            _cam.CurveLean = _env.Swing;
             _cam.Tick(dt, _player.Position, _player.Speed, _player.LateralVelocity, _player.Grounded || _player.Dead || _player.Climbing, diff.maxSpeed);
             if (_backCam)   // test switch: level camera straight behind the kid, to judge the gap to a wall
             {
