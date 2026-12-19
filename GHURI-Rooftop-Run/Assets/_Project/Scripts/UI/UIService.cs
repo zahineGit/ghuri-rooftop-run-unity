@@ -85,12 +85,14 @@ namespace Ghuri
                 var t = UIFactory.Label("LogoText", _titleTop, "GHURI", 190, Gold);
                 UIFactory.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -200), new Vector2(900, 220));
             }
-            var sub = UIFactory.Label("Subtitle", _titleTop, Strings.Get("chase"), 34, Cream);
-            UIFactory.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -520), new Vector2(1000, 60));
+            // the tagline and its plum panel share one centre point, so the text always sits inside the panel
+            var subCentre = new Vector2(0, -548);
+            var sub = UIFactory.Label("Subtitle", _titleTop, Strings.Get("chase"), 40, Cream);
+            UIFactory.Place(sub.rectTransform, new Vector2(0.5f, 1f), subCentre, new Vector2(860, 70), new Vector2(0.5f, 0.5f));
 
             Outline(sub);
             // plum panels behind the title text, otherwise it gets lost against the sunset sky and pale roofs
-            var subBack = Panel("SubtitleBack", _titleTop, new Vector2(0.5f, 1f), new Vector2(0, -520), new Vector2(760, 64), new Color(0.16f, 0.07f, 0.22f, 0.85f), new Vector2(0.5f, 0.5f));
+            var subBack = Panel("SubtitleBack", _titleTop, new Vector2(0.5f, 1f), subCentre, new Vector2(900, 84), new Color(0.16f, 0.07f, 0.22f, 0.93f), new Vector2(0.5f, 0.5f));
             subBack.SetSiblingIndex(sub.transform.GetSiblingIndex());
             foreach (var img in subBack.GetComponentsInChildren<Image>()) img.raycastTarget = false;
             // Styled like RUN AGAIN but purely visual; a tap anywhere on the title starts the run.
@@ -109,9 +111,9 @@ namespace Ghuri
 
             var row = UIFactory.Rect("Buttons", _titleBottom);
             UIFactory.Place(row, new Vector2(0.5f, 0f), new Vector2(0, 150), new Vector2(900, 120), new Vector2(0.5f, 0.5f));
-            _soundButtons[0] = UIFactory.Button("Sound", row, "", new Vector2(400, 110), new Color(0.12f, 0.05f, 0.2f, 0.55f), Cream, () => SoundToggled?.Invoke(), () => Clicked?.Invoke());
+            _soundButtons[0] = UIFactory.Button("Sound", row, "", new Vector2(400, 110), new Color(0.16f, 0.07f, 0.22f, 0.93f), Cream, () => SoundToggled?.Invoke(), () => Clicked?.Invoke());
             UIFactory.Place((RectTransform)_soundButtons[0].transform, new Vector2(0.5f, 0.5f), new Vector2(-215, 0), new Vector2(400, 110), new Vector2(0.5f, 0.5f));
-            _qualityButtons[0] = UIFactory.Button("Quality", row, "", new Vector2(400, 110), new Color(0.12f, 0.05f, 0.2f, 0.55f), Cream, () => QualityToggled?.Invoke(), () => Clicked?.Invoke());
+            _qualityButtons[0] = UIFactory.Button("Quality", row, "", new Vector2(400, 110), new Color(0.16f, 0.07f, 0.22f, 0.93f), Cream, () => QualityToggled?.Invoke(), () => Clicked?.Invoke());
             UIFactory.Place((RectTransform)_qualityButtons[0].transform, new Vector2(0.5f, 0.5f), new Vector2(215, 0), new Vector2(400, 110), new Vector2(0.5f, 0.5f));
 
             // ---------------- HUD

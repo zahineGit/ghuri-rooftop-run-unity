@@ -49,7 +49,7 @@ namespace Ghuri
         string _captureDir;
         float _captureClock;
         int _captureIndex;
-        static readonly float[] CaptureTimes = { 2.5f, 7f, 10f, 13f, 16f, 19f, 22f };
+        static readonly float[] CaptureTimes = { 4f, 7f, 10f, 13f, 16f, 19f, 22f };
 
         public GameState State => _state;
 
