@@ -34,6 +34,8 @@ namespace Ghuri
 
         readonly Key _dusk, _sunset, _night;
         readonly DifficultyProfile _diff;
+        // The fog colours are taken from the painted skyline's horizon, so distant roofs melt into the
+        // amber city behind them. Post-processing adds contrast, so a pale fog here ends up near white on screen.
         public Color FogColor { get; private set; }
         public float Night { get; private set; }
 
@@ -42,14 +44,14 @@ namespace Ghuri
             _diff = diff;
             _dusk = new Key
             {
-                skyTop = Palette.Hex("#C9A2B2"), skyHorizon = Palette.Hex("#F3C59B"), fog = Palette.Hex("#E9BE9C"),
+                skyTop = Palette.Hex("#C9A2B2"), skyHorizon = Palette.Hex("#F3C59B"), fog = Palette.Hex("#C98654"),
                 light = Palette.Hex("#FFE2B8"), ambSky = Palette.Hex("#C7B3CC"), ambGround = Palette.Hex("#8A6A5E"),
                 sun = Palette.Hex("#FFC98A"), silhouette = Palette.Hex("#9A6A78"), backdrop = Color.white,
                 fogStart = 52f, fogEnd = 165f, night = 0f
             };
             _sunset = new Key
             {
-                skyTop = Palette.Hex("#4E3C86"), skyHorizon = Palette.Hex("#F0707F"), fog = Palette.Hex("#D9728A"),
+                skyTop = Palette.Hex("#4E3C86"), skyHorizon = Palette.Hex("#F0707F"), fog = Palette.Hex("#B05A62"),
                 light = Palette.Hex("#FFB59E"), ambSky = Palette.Hex("#A27BB0"), ambGround = Palette.Hex("#5E3E58"),
                 sun = Palette.Hex("#FF8A7A"), silhouette = Palette.Hex("#6E3D6E"), backdrop = Palette.Hex("#E7B8C4"),
                 fogStart = 44f, fogEnd = 150f, night = 0.25f
