@@ -42,6 +42,8 @@ namespace Ghuri
         const float BendStart = 4f;        // metres ahead of the camera kept dead straight
         static readonly int IdBend = Shader.PropertyToID("_GH_Bend");
         static readonly int IdBendOrigin = Shader.PropertyToID("_GH_BendOrigin");
+        static readonly int IdPan = Shader.PropertyToID("_GH_BackdropPan");
+        const float RoadEnd = 120f;        // how far ahead the road visibly runs before the fog takes it
         float _bendRun;
         public float BendScale = 1f;       // 0 turns the curve off (tests)
         public float Swing { get; private set; }   // -1..1, which way and how hard the road curves now
@@ -137,7 +139,11 @@ namespace Ghuri
             float side = BendSide * swing * BendScale;
             Shader.SetGlobalVector(IdBend, new Vector4(side, BendDown * BendScale, BendStart, 0f));
             Shader.SetGlobalVector(IdBendOrigin, cameraPos);
-            // the skyline stays facing straight ahead: its middle is what the curving rooftops are there to hide
+            // The skyline turns with the road: its picture and the sun pan to where the far end of the road
+            // points, while the split between its two halves stays straight ahead, behind the rooftops on the
+            // outside of the bend. One half-arc is 65 degrees and half a painting wide.
+            float roadDeg = Mathf.Atan(side * RoadEnd) * Mathf.Rad2Deg;
+            Shader.SetGlobalVector(IdPan, new Vector4(roadDeg / 130f, roadDeg / 65f, 0f, 0f));
 
             // once the incoming district has reached both outer edges, it is the only one on screen
             if (_next >= 0 && _scroll - _swapAt > HalfWidth + SwapSoft * 2f)

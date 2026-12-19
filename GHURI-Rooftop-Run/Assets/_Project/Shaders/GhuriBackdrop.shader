@@ -46,6 +46,11 @@ Shader "GHURI/Backdrop"
             TEXTURE2D(_GH_BackdropA); TEXTURE2D(_GH_BackdropB);
             SAMPLER(sampler_linear_clamp);
             float4 _GH_BackdropSwap;
+            // Following the curved road. x: how far the painting pans sideways, in painting widths, so the city
+            // turns with the road; y: where the sun sits, in half-arc units (0 = middle), at the far end of the road.
+            // The split between the halves does not move: it stays straight ahead, which is where the rooftops on
+            // the outside of the bend stand, so they hide it.
+            float4 _GH_BackdropPan;
 
             #define LOOP_START 0.0643   // the paintings loop over [LOOP_START, 1); must match tools/make-backdrop.ps1
             #define HALF_W     0.5      // painting widths across one half-arc
@@ -84,7 +89,7 @@ Shader "GHURI/Backdrop"
             // isn't on both sides at once. Which district shows depends on when that bit of city came out of the middle.
             half3 Half(bool right, float x, float v, float s, float sky, float2 dx, float2 dy)
             {
-                float c = right ? 1.0 - s * sky + x * HALF_W : 0.5 + s * sky + x * HALF_W;
+                float c = (right ? 1.0 - s * sky + x * HALF_W : 0.5 + s * sky + x * HALF_W) - _GH_BackdropPan.x;
                 float emitted = s - abs(x) * HALF_W;
                 half wB = (half)smoothstep(_GH_BackdropSwap.x - SWAP_SOFT, _GH_BackdropSwap.x + SWAP_SOFT, emitted);
                 half3 a = 0;
@@ -103,16 +108,17 @@ Shader "GHURI/Backdrop"
                 float2 dx = float2(ddx(i.uv.x) * _Side * HALF_W, ddx(v)), dy = float2(ddy(i.uv.x) * _Side * HALF_W, ddy(v));
 
                 // Near the middle each half blends into the other's continuation, so there is no hard line. Narrow
-                // where the buildings are (a wide blend would ghost them), wide up in the clouds, which blend softly.
-                float seam = lerp(SEAM, SEAM * 5.0, smoothstep(0.66, 0.80, v));
+                // where the buildings are (the rooftops of the bend cover that part), very wide up in the clouds,
+                // which are never covered and blend softly over a wide band.
+                float seam = lerp(SEAM, SEAM * 12.0, smoothstep(0.62, 0.78, v));
                 half t = (half)smoothstep(-seam, seam, x);
                 half3 c;
                 if (t <= 0.001h) c = Half(false, x, v, s, sky, dx, dy);
                 else if (t >= 0.999h) c = Half(true, x, v, s, sky, dx, dy);
                 else c = lerp(Half(false, x, v, s, sky, dx, dy), Half(true, x, v, s, sky, dx, dy), t);
 
-                // the low sun, fixed dead ahead: a disc, a warm glare and a broad glow over the horizon
-                float du = x * DEG_U, dv = (v - SUN_V) * DEG_V;
+                // the low sun at the far end of the road: a disc, a warm glare and a broad glow over the horizon
+                float du = (x - _GH_BackdropPan.y) * DEG_U, dv = (v - SUN_V) * DEG_V;
                 float r2 = du * du + dv * dv;
                 half disc = (half)(1.0 - smoothstep(1.5, 1.9, sqrt(r2)));
                 half glare = (half)exp(-r2 / 30.0);
@@ -120,11 +126,11 @@ Shader "GHURI/Backdrop"
                 half3 sun = half3(1.0h, 0.93h, 0.78h);
                 c = lerp(c, sun, saturate(disc + glare * 0.7h));
                 c += sun * glow * 0.16h;
-                // extra sun haze over the join where the buildings are, so the meeting line there reads as glare;
-                // up in the open sky the soft blend of two cloud patches needs no help
+                // a little dusty haze over the join at building height, for the moments the road runs straight
+                // and no rooftop stands in front of it
                 half column = (half)(1.0 - smoothstep(0.0, SEAM * 2.5, abs(x)));
-                half nearSun = (half)exp(-dv * dv / 45.0);
-                c = lerp(c, lerp((half3)_GH_FogColor.rgb, sun, 0.6h), column * nearSun * 0.7h);
+                half nearHorizon = (half)exp(-(v - 0.5) * (v - 0.5) * DEG_V * DEG_V / 45.0);
+                c = lerp(c, lerp((half3)_GH_FogColor.rgb, sun, 0.3h), column * nearHorizon * 0.55h);
 
                 c *= (half3)_GH_BackdropTint.rgb;
                 half haze = saturate(1.0h - v / max(_BottomHaze, 0.001h));
