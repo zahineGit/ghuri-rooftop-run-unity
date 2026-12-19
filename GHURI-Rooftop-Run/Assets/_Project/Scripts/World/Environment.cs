@@ -12,31 +12,34 @@ namespace Ghuri
         const float BackdropRadius = 230f;
         const float BackdropSpanDeg = 130f;
         const float BackdropEyeV = 0.5f;   // the painting's v that sits at eye level
-        // How far the skyline streams outward per metre run, in painting widths. Works out to about 3 deg/s at
-        // start speed and 7 at top speed: brisk enough to read as travel, slow enough to stay in the distance.
-        const float BackdropScrollPerMetre = 0.0024f;
-        static readonly int IdScroll = Shader.PropertyToID("_GH_BackdropScroll");
-        float _scroll, _lastCamZ;
-        public float TestScrollSpeed;   // capture/test hook: painting widths per second with the camera parked
+        // The skyline is one continuous painting across both halves (see GhuriBackdrop.shader). It slides as the
+        // road turns, tied to the metres run: running round a right-hand bend slides the city left, the way a
+        // distant city slides past. TurnPan scales the true turning rate down so the far city drifts calmly
+        // (at most about 2 degrees a second at start speed). On top of that the city is offset towards where the
+        // road is heading (RoadPan of the road's angle), and the sun hangs right over the far end of the road.
+        const float HalfWidth = 0.5f;     // painting widths across one half-arc; matches HALF_W in the shader
+        const float TurnPan = 0.55f;
+        const float RoadPan = 0.5f;
+        float _heading, _lastCamZ;        // painting widths slid so far by turning
+        public float TestScrollSpeed;     // capture/test hook: painting widths per second with the camera parked
         bool _haveCamZ;
 
-        // Each district has its own skyline painting. A new one starts coming out of the middle when the kid
-        // enters the district, pushing the old one outward; once the old one has left both edges it is dropped.
-        // A district reached while that is still happening waits its turn, so at most two show at once.
-        const float HalfWidth = 0.5f;     // painting widths across one half-arc; matches HALF_W in the shader
-        const float SwapSoft = 0.04f;     // matches SWAP_SOFT in the shader
+        // Each district has its own skyline painting. When the kid enters a new district, the part of the old
+        // skyline on screen is marked; everything outside it is already the new one, so the new city slides in
+        // from whichever edge the road turns towards, and the marked part also closes in from both edges over
+        // about 250 m so the change always finishes. A district reached during a change waits its turn.
+        const float SwapSoft = 0.035f;            // matches SWAP_SOFT in the shader
+        const float SwapClosePerMetre = 0.002f;   // painting widths each edge of the old part closes per metre
         static readonly int IdPaintA = Shader.PropertyToID("_GH_BackdropA");
         static readonly int IdPaintB = Shader.PropertyToID("_GH_BackdropB");
         static readonly int IdSwap = Shader.PropertyToID("_GH_BackdropSwap");
         readonly Texture[] _paintings;
         int _shown, _next = -1, _queued = -1;
-        float _swapAt;
+        float _oldLo, _oldHi, _pan;
 
-        // Curved world: see GhuriBend.hlsl. The road ahead always curves off to one side, so the rooftops on the
-        // outside of the bend swing across the middle of the view and stand in front of the point where the two
-        // skyline halves meet. The curve holds on one side, then sweeps fairly quickly to the other: one full
-        // left-right cycle every ~350 m (about 25 s of running), with a small wobble so it never repeats exactly.
-        // The road dips only slightly; a strong dip would sink those rooftops and uncover the middle again.
+        // Curved world: see GhuriBend.hlsl. The road ahead curves off to one side and slowly swings to the
+        // other: one full left-right cycle every ~350 m (about 25 s of running), with a small wobble so it never
+        // repeats exactly. The road dips only slightly.
         const float BendDown = -0.0004f;   // about 4 m lower at 100 m ahead
         const float BendSide = 0.0021f;    // about 21 m sideways at 100 m ahead at full curve
         const float BendStart = 4f;        // metres ahead of the camera kept dead straight
@@ -124,37 +127,42 @@ namespace Ghuri
             // rides with the camera, with a touch of vertical parallax so jumps still read against the skyline
             var bp = new Vector3(cameraPos.x * 0.97f, cameraPos.y - player.y * 0.35f - BackdropEyeV * _backdropH, cameraPos.z);
             _backdropL.position = bp; _backdropR.position = bp;
-            // both halves stream outward with forward camera travel; the snap back on a new run is ignored
+            // metres run this frame; the snap back on a new run is ignored
             float dz = cameraPos.z - _lastCamZ;
-            if (_haveCamZ && dz > 0f && dz < 5f) _scroll += dz * BackdropScrollPerMetre;
-            _scroll += TestScrollSpeed * Time.deltaTime;
-            // swing the curve; on the title screen it drifts slowly with time instead
-            if (_haveCamZ && dz > 0f && dz < 5f) _bendRun += dz;
-            if (title) _bendRun += Time.deltaTime * 4f;
+            float run = _haveCamZ && dz > 0f && dz < 5f ? dz : 0f;
             _lastCamZ = cameraPos.z; _haveCamZ = true;
-            Shader.SetGlobalFloat(IdScroll, _scroll);
+            // swing the curve; on the title screen it drifts slowly with time instead
+            _bendRun += run;
+            if (title) _bendRun += Time.deltaTime * 4f;
             float s = 0.85f * Mathf.Sin(_bendRun * 0.018f) + 0.15f * Mathf.Sin(_bendRun * 0.047f + 1.7f);
-            float swing = Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), 0.4f);   // flat-topped: mostly fully curved
+            float swing = Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), 0.75f);   // a little flatter than a sine
             Swing = swing;
             float side = BendSide * swing * BendScale;
             Shader.SetGlobalVector(IdBend, new Vector4(side, BendDown * BendScale, BendStart, 0f));
             Shader.SetGlobalVector(IdBendOrigin, cameraPos);
-            // The skyline turns with the road: its picture and the sun pan to where the far end of the road
-            // points, while the split between its two halves stays straight ahead, behind the rooftops on the
-            // outside of the bend. One half-arc is 65 degrees and half a painting wide.
+            // Slide the skyline. The road bends by 2 x side radians per metre; one painting width is 130 degrees.
+            _heading += 2f * side * run * Mathf.Rad2Deg / 130f * TurnPan;
+            _heading += TestScrollSpeed * Time.deltaTime;
             float roadDeg = Mathf.Atan(side * RoadEnd) * Mathf.Rad2Deg;
-            Shader.SetGlobalVector(IdPan, new Vector4(roadDeg / 130f, roadDeg / 65f, 0f, 0f));
+            _pan = _heading - RoadPan * roadDeg / 130f;
+            Shader.SetGlobalVector(IdPan, new Vector4(_pan, roadDeg / 65f, 0f, 0f));
 
-            // once the incoming district has reached both outer edges, it is the only one on screen
-            if (_next >= 0 && _scroll - _swapAt > HalfWidth + SwapSoft * 2f)
+            // district change: close the old part in from both edges, and finish once none of it is on screen
+            if (_next >= 0)
             {
-                _shown = _next; _next = -1;
-                if (_queued >= 0 && _queued != _shown) StartDistrict(_queued);
-                _queued = -1;
+                _oldLo += run * SwapClosePerMetre;
+                _oldHi -= run * SwapClosePerMetre;
+                float lo = 0.5f - HalfWidth + _pan, hi = 0.5f + HalfWidth + _pan;
+                if (_oldHi - _oldLo <= 0f || _oldHi < lo - SwapSoft || _oldLo > hi + SwapSoft)
+                {
+                    _shown = _next; _next = -1;
+                    if (_queued >= 0 && _queued != _shown) StartDistrict(_queued);
+                    _queued = -1;
+                }
             }
             Shader.SetGlobalTexture(IdPaintA, _paintings[_shown]);
             Shader.SetGlobalTexture(IdPaintB, _paintings[_next >= 0 ? _next : _shown]);
-            Shader.SetGlobalVector(IdSwap, new Vector4(_next >= 0 ? _swapAt : -1e6f, 0f, 0f, 0f));
+            Shader.SetGlobalVector(IdSwap, new Vector4(_oldLo, _oldHi, _next >= 0 ? 1f : 0f, 0f));
 
             float t = Time.time;
             Vector3 kitePos;
@@ -195,8 +203,9 @@ namespace Ghuri
 
         void StartDistrict(int d)
         {
-            _next = d; _swapAt = _scroll;
-            Debug.Log($"[GHURI] skyline {_shown} -> {d} at scroll {_scroll:0.000}");
+            _next = d;
+            _oldLo = 0.5f - HalfWidth + _pan; _oldHi = 0.5f + HalfWidth + _pan;
+            Debug.Log($"[GHURI] skyline {_shown} -> {d} at pan {_pan:0.000}");
         }
 
         /// <summary>New run: back to the first district's skyline.</summary>

@@ -1,7 +1,7 @@
 // GHURI curved world. Every world shader runs its world-space vertex position through GhuriBend, which pulls
 // geometry sideways and down by the square of its distance ahead of the camera. Near the kid nothing moves,
-// so what you see up close is exactly where the gameplay has it; far ahead the rooftops curve away and drop
-// below the horizon, which also hides the point where new roofs are spawned.
+// so what you see up close is exactly where the gameplay has it; far ahead the rooftops curve away and dip a
+// little, and the skyline behind slides with the turn (GhuriBackdrop.shader).
 // It is purely visual: physics, collisions and the track layout stay straight. Environment.cs sets both
 // globals every frame and slowly swings the sideways curve left and right as the run goes on.
 // Both globals default to zero, so in the editor's Scene view the world is straight.
