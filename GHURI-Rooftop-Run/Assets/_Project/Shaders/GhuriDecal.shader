@@ -25,6 +25,7 @@ Shader "GHURI/Decal"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "GhuriBend.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -55,7 +56,7 @@ Shader "GHURI/Decal"
             Varyings vert (Attributes v)
             {
                 Varyings o;
-                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                float3 ws = GhuriBend(TransformObjectToWorld(v.positionOS.xyz));
                 o.positionCS = TransformWorldToHClip(ws);
                 o.positionWS = ws;
                 o.uv = v.uv;

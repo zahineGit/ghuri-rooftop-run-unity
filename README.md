@@ -18,6 +18,7 @@
 
 - **Six moves** on top of lane running: jump, slide, a one-hand vault over low walls, a pull-up onto higher roofs, a wall run along building walls across gaps too wide to jump, and a landing roll after big drops.
 - **An endless city that doesn't repeat:** 12 rooftop types in 3 districts, picked by rules, each dressed with its own prop groups, weathering, laundry and graffiti.
+- **Curved world:** a vertex bend in every world shader makes the rooftops ahead dip away and curve, and the curve slowly swings left and right as you run. It's purely visual, so the gameplay stays on a straight track.
 - **A living skyline:** the painted backdrop is two halves that stream outward from the sun ahead as you run, left half to the left and right half to the right, so new city keeps rising out of the haze in front of you. Each district's skyline arrives the same way, pushing the last one out to the edges, and flocks of pigeons circle overhead.
 - **Feel first:** coyote time, input buffering, a brace window for late jumps at ledges, a camera that frames each move, and a first run tuned so every new player gets past the first 20 seconds.
 - **Built for phones:** custom lightweight shaders, pooling with no allocations during a run, and a governor that trades shadows, glow and resolution for frame rate only when the device keeps struggling.

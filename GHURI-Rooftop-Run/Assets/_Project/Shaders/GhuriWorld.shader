@@ -20,6 +20,7 @@ Shader "GHURI/World"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "GhuriBend.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Sway;
@@ -61,6 +62,7 @@ Shader "GHURI/World"
                     ws.z += sin(_Time.y * 3.1 + ws.x * 1.7 + ws.z * 0.6) * 0.10 * w;
                     ws.x += sin(_Time.y * 2.3 + ws.z * 1.3) * 0.05 * w;
                 }
+                ws = GhuriBend(ws);
                 o.positionCS = TransformWorldToHClip(ws);
 
                 half3 n = normalize(TransformObjectToWorldNormal(v.normalOS));

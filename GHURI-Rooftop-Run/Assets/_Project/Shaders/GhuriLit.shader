@@ -42,6 +42,7 @@ Shader "GHURI/Lit"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma shader_feature_local _NORMALMAP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "GhuriBend.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -105,6 +106,7 @@ Shader "GHURI/Lit"
                     ws.z += sin(_Time.y * 3.1 + ws.x * 1.7 + ws.z * 0.6) * 0.12 * w;
                     ws.x += sin(_Time.y * 2.3 + ws.z * 1.3 + ws.x) * 0.05 * w;
                 }
+                ws = GhuriBend(ws);
                 o.positionCS = TransformWorldToHClip(ws);
                 o.positionWS = ws;
                 o.uv = v.uv * _MainTex_ST.xy + _MainTex_ST.zw;
@@ -208,6 +210,7 @@ Shader "GHURI/Lit"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "GhuriBend.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -234,7 +237,7 @@ Shader "GHURI/Lit"
             Varyings vert (Attributes v)
             {
                 Varyings o;
-                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                float3 ws = GhuriBend(TransformObjectToWorld(v.positionOS.xyz));
                 float3 n = TransformObjectToWorldNormal(v.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, n, _LightDirection));
                 // clamp to the near plane so casters behind the shadow camera still land in the map

@@ -14,6 +14,7 @@ Shader "GHURI/Silhouette"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "GhuriBend.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
             CBUFFER_END
@@ -29,7 +30,7 @@ Shader "GHURI/Silhouette"
             Varyings vert (Attributes v)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(GhuriBend(TransformObjectToWorld(v.positionOS.xyz)));
                 half depth = (half)v.color.r;
                 // farther layers sink further into the fog colour, and their windows glow less
                 half3 c = lerp((half3)_GH_SilColor.rgb, (half3)_GH_FogColor.rgb, 0.18h + depth * 0.55h);

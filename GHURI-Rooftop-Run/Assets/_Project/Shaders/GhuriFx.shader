@@ -23,6 +23,7 @@ Shader "GHURI/Fx"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "GhuriBend.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Soft;
@@ -39,7 +40,7 @@ Shader "GHURI/Fx"
             Varyings vert (Attributes v)
             {
                 Varyings o;
-                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                float3 ws = GhuriBend(TransformObjectToWorld(v.positionOS.xyz));
                 o.positionCS = TransformWorldToHClip(ws);
                 o.color = v.color;
                 o.uv = v.uv;

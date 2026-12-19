@@ -130,6 +130,12 @@ namespace Ghuri
             }
             _pitchFix = need > _pitchFix ? need : Mathf.Lerp(_pitchFix, need, 1f - Mathf.Exp(-4f * dt));
             _t.rotation = rot * Quaternion.Euler(_pitchFix, 0, _roll - _wallSide * 6f * wb);
+
+            // The curved world (GhuriBend.hlsl) draws far roofs off to the side and lower than where they
+            // really are, so cull with a wider view than the one drawn, or bent roofs at the screen edge
+            // would vanish while still on screen.
+            Cam.cullingMatrix = Matrix4x4.Perspective(Mathf.Min(fov + 18f, 120f), Cam.aspect, Cam.nearClipPlane, Cam.farClipPlane)
+                                * Cam.worldToCameraMatrix;
         }
     }
 }

@@ -32,6 +32,17 @@ namespace Ghuri
         int _shown, _next = -1, _queued = -1;
         float _swapAt;
 
+        // Curved world: see GhuriBend.hlsl. The road ahead always dips away, and the sideways curve swings
+        // slowly left and right with distance run (one full swing every ~350 m, about 25 s at running speed),
+        // with a smaller, faster wobble on top so the pattern never quite repeats.
+        const float BendDown = -0.0013f;   // about 13 m lower at 100 m ahead
+        const float BendSide = 0.0018f;    // up to about 18 m sideways at 100 m ahead
+        const float BendStart = 4f;        // metres ahead of the camera kept dead straight
+        static readonly int IdBend = Shader.PropertyToID("_GH_Bend");
+        static readonly int IdBendOrigin = Shader.PropertyToID("_GH_BendOrigin");
+        float _bendRun;
+        public float BendScale = 1f;       // 0 turns the curve off (tests)
+
         readonly Transform _sky;
         readonly Transform _backdropL, _backdropR;
         readonly float _backdropH;
@@ -112,8 +123,18 @@ namespace Ghuri
             float dz = cameraPos.z - _lastCamZ;
             if (_haveCamZ && dz > 0f && dz < 5f) _scroll += dz * BackdropScrollPerMetre;
             _scroll += TestScrollSpeed * Time.deltaTime;
+            // swing the curve; on the title screen it drifts slowly with time instead
+            if (_haveCamZ && dz > 0f && dz < 5f) _bendRun += dz;
+            if (title) _bendRun += Time.deltaTime * 4f;
             _lastCamZ = cameraPos.z; _haveCamZ = true;
             Shader.SetGlobalFloat(IdScroll, _scroll);
+            float swing = 0.72f * Mathf.Sin(_bendRun * 0.018f) + 0.28f * Mathf.Sin(_bendRun * 0.047f + 1.7f);
+            float side = BendSide * swing * BendScale;
+            Shader.SetGlobalVector(IdBend, new Vector4(side, BendDown * BendScale, BendStart, 0f));
+            Shader.SetGlobalVector(IdBendOrigin, cameraPos);
+            // turn the skyline a little with the curve, so the road ahead still runs into the city
+            var yaw = Quaternion.Euler(0f, Mathf.Atan(2f * side * 70f) * Mathf.Rad2Deg * 0.6f, 0f);
+            _backdropL.rotation = yaw; _backdropR.rotation = yaw;
 
             // once the incoming district has reached both outer edges, it is the only one on screen
             if (_next >= 0 && _scroll - _swapAt > HalfWidth + SwapSoft * 2f)
