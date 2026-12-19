@@ -28,3 +28,13 @@
 /art/tripo/
 # working screenshots from development; the curated ones are in docs/media
 /art/screens/
+
+# local tools and npm packages
+tools/node/
+tools/dl/
+playable/node_modules/
+playable/build/
+playable/dist/
+# Mixamo-based files for the ad (rebuilt by playable/tools/prep-models.mjs once the kid is restored)
+playable/assets/models/kid.glb
+playable/assets/models/anim-*.glb

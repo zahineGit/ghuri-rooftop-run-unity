@@ -122,6 +122,10 @@ Windows builds hold 60 FPS at 1366×768 in landscape and portrait, and the brows
 
 The web build runs from any static host (GitHub Pages, itch.io, Netlify). To try it locally, serve `builds/web/` over HTTP, for example with `python -m http.server 8080 --directory builds/web`.
 
+## Playable ad
+
+[`playable/`](playable) holds a 25-second playable ad built with three.js from the same art. It ships as one self-contained HTML file of about 1.4 MB for each ad network: MRAID (AppLovin, Unity Ads, ironSource and others), Google Ads, Meta, Mintegral and TikTok. See [playable/README.md](playable/README.md).
+
 ## How AI was used
 
 - **Code:** written with Claude (Anthropic) in Claude Code, working from my game design document and environment design guide. I directed the design, reviewed every build and steered the look, feel and tuning.
