@@ -26,10 +26,17 @@ namespace Ghuri
         public bool TappedThisFrame { get; private set; }
         public bool AnyInputThisFrame { get; private set; }
 
-        /// <summary>True while the on-screen jump button is held, which glides during Kite Wind.</summary>
-        public bool ButtonHeld;
+        /// <summary>
+        /// Whether the player is on a touch screen, so the instructions can say "swipe" or name keys.
+        /// Starts from the platform guess, then follows whatever the player last used. An iPad reports
+        /// itself as a desktop, but its first tap on the title screen flips this before the run starts.
+        /// </summary>
+        public bool UsingTouch { get; private set; }
 
-        /// <summary>Queues a command from an on-screen button (also used by the test autopilot).</summary>
+        /// <summary>Test switch: show the touch instructions on a desktop.</summary>
+        public void ForceTouch() => UsingTouch = true;
+
+        /// <summary>Queues a command from code. The test autopilot drives the kid through this.</summary>
         public void Press(GameCommand c) => Push(c);
 
         // scales with screen size, with a floor so tiny screens don't fire on a wobble
@@ -39,7 +46,8 @@ namespace Ghuri
         public InputRouter()
         {
             Input.simulateMouseWithTouches = false;
-            Input.multiTouchEnabled = true;   // one thumb can hold a button while the other swipes
+            Input.multiTouchEnabled = true;
+            UsingTouch = Application.isMobilePlatform;
         }
 
         public void Tick()
@@ -49,7 +57,6 @@ namespace Ghuri
             ReadKeyboard();
             if (Input.touchCount > 0) ReadTouch();
             else ReadMouse();
-            if (ButtonHeld) Holding = true;
         }
 
         void Push(GameCommand c)
@@ -94,12 +101,14 @@ namespace Ghuri
 
         void ReadKeyboard()
         {
+            int before = _count;
             if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) Push(GameCommand.Left);
             if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) Push(GameCommand.Right);
             if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.Space)) Push(GameCommand.Jump);
             if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) Push(GameCommand.Slide);
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) Push(GameCommand.Pause);
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) Push(GameCommand.Confirm);
+            if (_count != before) UsingTouch = false;
             bool keyHold = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W);
             if (Input.touchCount == 0 && !Input.GetMouseButton(0)) Holding = keyHold;
         }
@@ -112,6 +121,7 @@ namespace Ghuri
 
         void ReadTouch()
         {
+            UsingTouch = true;
             for (int i = 0; i < Input.touchCount; i++)
             {
                 var t = Input.GetTouch(i);

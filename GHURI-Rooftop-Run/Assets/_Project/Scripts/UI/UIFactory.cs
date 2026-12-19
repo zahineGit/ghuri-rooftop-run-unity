@@ -139,35 +139,6 @@ namespace Ghuri
         }
     }
 
-    /// <summary>
-    /// On-screen touch button. It fires on finger-down like a game pad, since waiting for release
-    /// feels laggy in a runner, and reports while held. Sliding the finger off counts as letting go.
-    /// </summary>
-    public class TouchPad : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
-    {
-        public System.Action Down;
-        public System.Action<bool> Held;
-        bool _pressed;
-        float _s = 1f, _glow;
-        Graphic _bg;
-        Color _bgColor;
-
-        void Awake() { _bg = GetComponent<Graphic>(); if (_bg) _bgColor = _bg.color; }
-        public void OnPointerDown(PointerEventData e) { _pressed = true; _glow = 1f; Down?.Invoke(); Held?.Invoke(true); }
-        public void OnPointerUp(PointerEventData e) => Release();
-        public void OnPointerExit(PointerEventData e) => Release();
-        void Release() { if (!_pressed) return; _pressed = false; Held?.Invoke(false); }
-        void OnDisable() { Release(); _s = 1f; _glow = 0f; transform.localScale = Vector3.one; if (_bg) _bg.color = _bgColor; }
-        void Update()
-        {
-            float dt = Time.unscaledDeltaTime;
-            _s = Mathf.Lerp(_s, _pressed ? 0.88f : 1f, 1f - Mathf.Exp(-25f * dt));
-            _glow = Mathf.MoveTowards(_glow, _pressed ? 0.6f : 0f, dt * 4f);
-            transform.localScale = new Vector3(_s, _s, 1f);
-            if (_bg) _bg.color = Color.Lerp(_bgColor, new Color(1f, 0.82f, 0.25f, 0.9f), _glow);
-        }
-    }
-
     /// <summary>Keeps its rect inside the device safe area, clear of notches and the home bar.</summary>
     public class SafeArea : MonoBehaviour
     {

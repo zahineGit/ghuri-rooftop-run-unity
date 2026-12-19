@@ -22,22 +22,18 @@ namespace Ghuri
         readonly Image _tapButton;
         readonly GameObject _bestBack;
         readonly DigitDisplay _score, _distance, _tokens, _fpsDigits;
-        readonly RectTransform _windRoot, _scorePanel, _kitePanel, _touch;
+        readonly RectTransform _windRoot, _scorePanel, _kitePanel;
         readonly Image _windRing, _kiteIcon;
         readonly DigitDisplay _best;
         int _lastTokens = -1;
         float _kitePulse;
 
-        /// <summary>Fired by the on-screen buttons. TouchHold tracks the jump button going down and up.</summary>
-        public event System.Action<GameCommand> TouchCommand;
-        public event System.Action<bool> TouchHold;
-
-        /// <summary>On-screen buttons for touch devices. Switched on the first time the player touches the screen.</summary>
-        public bool ShowTouch
-        {
-            get => _touch.gameObject.activeSelf;
-            set { if (_touch.gameObject.activeSelf != value) _touch.gameObject.SetActive(value); }
-        }
+        // the "how to play" card shown at the start of a run
+        readonly CanvasGroup _controls;
+        readonly Text[] _controlRows = new Text[3];
+        float _controlsT = -1f;
+        int _controlsInputs;
+        bool? _controlsTouch;
         readonly Text[] _popups = new Text[4];
         readonly float[] _popupT = new float[4];
         int _popupNext;
@@ -172,14 +168,23 @@ namespace Ghuri
             Outline(wl);
             _windRoot.gameObject.SetActive(false);
 
-            // Touch buttons: steering bottom left, jump and slide bottom right. Swipes still work anywhere.
-            _touch = UIFactory.Rect("Touch", _hud.transform);
-            UIFactory.Stretch(_touch);
-            TouchButton("Left", new Vector2(0, 0), new Vector2(40, 60), 90f, GameCommand.Left);
-            TouchButton("Right", new Vector2(0, 0), new Vector2(250, 60), -90f, GameCommand.Right);
-            TouchButton("Jump", new Vector2(1, 0), new Vector2(-40, 270), 0f, GameCommand.Jump, true);
-            TouchButton("Slide", new Vector2(1, 0), new Vector2(-40, 60), 180f, GameCommand.Slide);
-            _touch.gameObject.SetActive(false);
+            // "How to play" card, upper middle so it stays clear of the kid and the road ahead.
+            // Swipes on a touch screen, keys on a computer; the rows switch if the player changes device.
+            var howTo = Panel("Controls", _hud.transform, new Vector2(0.5f, 0.66f), Vector2.zero, new Vector2(780, 340), new Color(0.16f, 0.07f, 0.22f, 0.86f), new Vector2(0.5f, 0.5f));
+            foreach (var img in howTo.GetComponentsInChildren<Image>()) img.raycastTarget = false;
+            _controls = howTo.gameObject.AddComponent<CanvasGroup>();
+            _controls.blocksRaycasts = false; _controls.interactable = false;
+            var head = UIFactory.Label("Title", howTo, Strings.Get("how_to_play"), 44, Gold);
+            UIFactory.Place(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -48), new Vector2(740, 60), new Vector2(0.5f, 0.5f));
+            float[] rowY = { -124f, -196f, -268f };
+            for (int r = 0; r < 3; r++)
+            {
+                if (r == 0) { ControlIcon(howTo, -36f, rowY[r], 90f); ControlIcon(howTo, 22f, rowY[r], -90f); }
+                else ControlIcon(howTo, -7f, rowY[r], r == 1 ? 0f : 180f);
+                _controlRows[r] = UIFactory.Label("Row" + r, howTo, "", 40, Cream, TextAnchor.MiddleLeft, false);
+                UIFactory.Place(_controlRows[r].rectTransform, new Vector2(0f, 1f), new Vector2(150, rowY[r]), new Vector2(600, 60), new Vector2(0f, 0.5f));
+            }
+            howTo.gameObject.SetActive(false);
             _hint = UIFactory.Label("Hint", _hud.transform, "", 60, Cream);
             UIFactory.Place(_hint.rectTransform, new Vector2(0.5f, 0.3f), Vector2.zero, new Vector2(1000, 90), new Vector2(0.5f, 0.5f));
 
@@ -254,20 +259,15 @@ namespace Ghuri
             return rim.rectTransform;
         }
 
-        void TouchButton(string name, Vector2 anchor, Vector2 pos, float rot, GameCommand cmd, bool hold = false)
+        void ControlIcon(RectTransform parent, float x, float y, float rot)
         {
-            const float size = 180f;
-            var bg = UIFactory.Image(name, _touch, Color.white, null);
-            bg.sprite = HudArt.Disc; bg.type = Image.Type.Simple;
-            bg.raycastTarget = true;
-            UIFactory.Place(bg.rectTransform, anchor, pos, new Vector2(size, size), anchor);
-            var icon = UIFactory.Image("Icon", bg.rectTransform, Cream, null);
-            icon.sprite = HudArt.Chevron; icon.type = Image.Type.Simple;
-            UIFactory.Stretch(icon.rectTransform, 38, 38, 38, 38);
+            var bg = UIFactory.Image("Icon", parent, Gold, null);
+            bg.sprite = UIFactory.Circle; bg.type = Image.Type.Simple; bg.raycastTarget = false;
+            UIFactory.Place(bg.rectTransform, new Vector2(0f, 1f), new Vector2(90 + x, y), new Vector2(54, 54), new Vector2(0.5f, 0.5f));
+            var icon = UIFactory.Image("Arrow", bg.rectTransform, PlumC, null);
+            icon.sprite = HudArt.Chevron; icon.type = Image.Type.Simple; icon.raycastTarget = false;
+            UIFactory.Stretch(icon.rectTransform, 12, 12, 12, 12);
             icon.rectTransform.localRotation = Quaternion.Euler(0, 0, rot);
-            var pad = bg.gameObject.AddComponent<TouchPad>();
-            pad.Down = () => TouchCommand?.Invoke(cmd);
-            if (hold) pad.Held = h => TouchHold?.Invoke(h);
         }
 
         Button AddMenuButton(Transform parent, string label, ref float y, Color bg, Color fg, System.Action action)
@@ -310,6 +310,9 @@ namespace Ghuri
             Show(_title, false); Show(_hud, true); Show(_pause, false); Show(_over, false);
             _hintAlpha = 0; _hint.text = ""; _hintText = null;
             _lastTokens = -1; _kitePulse = 0f;
+            _controlsT = 0f; _controlsInputs = 0;
+            _controls.alpha = 0f;
+            _controls.gameObject.SetActive(true);
             for (int i = 0; i < _popups.Length; i++) _popups[i].gameObject.SetActive(false);
         }
 
@@ -318,6 +321,7 @@ namespace Ghuri
         public void ShowGameOver(int score, int distance, int tokens, int best, bool newBest)
         {
             Show(_over, true);
+            _controlsT = -1f; _controls.gameObject.SetActive(false);
             _hintAlpha = 0; _hint.text = ""; _hintText = null;   // don't let a tutorial hint bleed through the card
             _overScore.text = score.ToString();
             _overDistance.text = distance + " m";
@@ -341,6 +345,22 @@ namespace Ghuri
         }
 
         public void SetBest(int best) => _best.Set(best);
+
+        /// <summary>Fills the how-to-play rows for swipes or keys. Cheap to call every frame.</summary>
+        public void SetControls(bool touch)
+        {
+            if (_controlsTouch == touch) return;
+            _controlsTouch = touch;
+            _controlRows[0].text = Strings.Get(touch ? "hint_lane" : "hint_lane_kb");
+            _controlRows[1].text = Strings.Get(touch ? "hint_jump" : "hint_jump_kb");
+            _controlRows[2].text = Strings.Get(touch ? "hint_slide" : "hint_slide_kb");
+        }
+
+        /// <summary>Counts a move while the card is up; after a few the player clearly has it, so it goes early.</summary>
+        public void ControlsInput()
+        {
+            if (_controlsT > 1.2f) _controlsInputs++;
+        }
 
         public void SetHint(string text)
         {
@@ -399,6 +419,15 @@ namespace Ghuri
             if (_hud.gameObject.activeSelf)
             {
                 var c = _hint.color; c.a = _hintAlpha; _hint.color = c;
+                if (_controlsT >= 0f)
+                {
+                    // fade in, hold about 5 s (less once the player has made three moves), fade out
+                    _controlsT += dt;
+                    if (_controlsInputs >= 3 && _controlsT < 4.6f) _controlsT = 4.6f;
+                    _controls.alpha = Mathf.Clamp01(_controlsT * 4f) * Mathf.Clamp01((5f - _controlsT) * 2.5f);
+                    _controls.transform.localScale = new Vector3(k, k, 1f);
+                    if (_controlsT >= 5f) { _controlsT = -1f; _controls.gameObject.SetActive(false); }
+                }
                 // pop the kite counter on each pickup, and keep the Kite Wind icon bobbing
                 _kitePulse = Mathf.MoveTowards(_kitePulse, 0f, dt * 5f);
                 float kp = 1f + 0.18f * _kitePulse * _kitePulse;

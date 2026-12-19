@@ -42,11 +42,13 @@
 
 | Action | Touch | Keyboard |
 |---|---|---|
-| Change lane | Swipe left / right, or the arrow buttons | A / D or ← / → |
-| Jump (also vault, climb, wall run) | Swipe up, or the jump button | W, ↑ or Space |
-| Slide / fast-fall | Swipe down, or the slide button | S or ↓ |
-| Glide (during Kite Wind, in the air) | Hold jump | Hold Space |
+| Change lane | Swipe left / right | A / D or ← / → |
+| Jump (also vault, climb, wall run) | Swipe up | W, ↑ or Space |
+| Slide / fast-fall | Swipe down | S or ↓ |
+| Glide (during Kite Wind, in the air) | Swipe up and keep your finger down | Hold Space |
 | Pause | Pause button | Esc or P |
+
+A "How to play" card shows these at the start of every run, in swipes on a phone or tablet and in keys on a computer. It switches if the player changes device mid-session, e.g. a touch-screen laptop.
 
 ## How it works
 
@@ -78,10 +80,10 @@ The track is built from 20 m rooftop sections. `TrackGenerator` picks each one f
 | `Config/` | `RunnerConfig` and `DifficultyProfile` ScriptableObjects for the tuning values |
 | `World/` | `TrackGenerator`, `ChunkLibrary`, `Kit` and `PropFactory` (modular roofs, walls, building fronts, prop groups), `GrimeMesh`, `SkyBirds`, `Environment`, `DayCycle`, `PoolService` |
 | `Player/` | `PlayerController` (movement, parkour, collision), `KidRig` (animation driver) |
-| `Input/` | `InputRouter` (swipes, taps, holds, touch buttons, keyboard, buffered commands) |
+| `Input/` | `InputRouter` (swipes, taps, holds, keyboard, buffered commands; tracks whether the player is on touch or keys) |
 | `Fx/` | `CameraRig` (chase camera with framing per move), `FxService` (Kite Wind, particles), `PostFx` |
 | `Audio/` | `SynthClips` (sound effects and an original music loop, synthesised at runtime), `AudioService` |
-| `UI/` | uGUI built in code: title, HUD, Kite Wind timer ring, touch buttons, pause and game over; safe-area aware |
+| `UI/` | uGUI built in code: title, HUD, Kite Wind timer ring, how-to-play card, pause and game over; safe-area aware |
 | `Shaders/` | The custom URP shaders |
 | `Editor/` | One-click project setup, builds, and test tooling |
 

@@ -26,8 +26,10 @@ namespace Ghuri
             public float phase, flapHz, glideUntil, flapUntil, shade, scale;
             public float seed;            // fixed per bird, varies its path. Don't use phase for that, it runs at the flap rate.
             public Vector3 offset;        // slot in the formation
-            public Vector3 pos, prevPos;   // relative to the player
+            public Vector3 pos, prevPos;   // relative to the anchor (see Tick)
+            public Vector3 fwd;            // smoothed heading
             public float bank;
+            public float flapMix;          // 1 flapping, 0 gliding; eased so the wings never snap between poses
         }
 
         class Flock
@@ -36,6 +38,7 @@ namespace Ghuri
             public Vector3 centre;       // loop centre (circling) or current lead position (crossing), relative to the player
             public Vector3 vel;          // crossing velocity relative to the player
             public float radius, angSpeed, angle, height, life, age, drift;
+            public bool leaving;         // set near the end of a pass: the flock climbs away and fades instead of vanishing
             public Bird[] birds;
         }
 
@@ -46,6 +49,12 @@ namespace Ghuri
         readonly System.Random _rng = new System.Random(7);
         static readonly int IdTint = Shader.PropertyToID("_GH_BackdropTint");
         static readonly Color Body = new Color(0.2f, 0.16f, 0.21f, 1f);
+
+        // The flocks hang off a steady anchor, not the kid: it follows the run forward but ignores lane changes,
+        // and only eases after the roof height, so jumps and side-steps don't jerk the sky around.
+        Vector3 _anchor;
+        bool _anchored;
+        float _clock;     // own clock fed by the same dt as the motion, so a long frame can't make the birds skip
 
         public SkyBirds(GameAssets a, Transform parent)
         {
@@ -92,6 +101,11 @@ namespace Ghuri
             for (int i = 0; i < _flocks.Length; i++) Respawn(_flocks[i], i == 0 ? 0.35f : i * 0.5f);
         }
 
+        /// <summary>Test log only: world position of one bird in each flock.</summary>
+        public Vector3 DebugBird(int flock) => _anchor + _flocks[flock].birds[0].pos;
+        public Vector3 DebugAnchor => _anchor;
+        public bool DebugShown(int flock) => Presence(_flocks[flock]) > 0.99f;
+
         static void Tri(int[] t, ref int i, int a, int b, int c) { t[i++] = a; t[i++] = b; t[i++] = c; }
 
         float Rand(float a, float b) => a + (float)_rng.NextDouble() * (b - a);
@@ -107,6 +121,7 @@ namespace Ghuri
         void Respawn(Flock f, float progress)
         {
             f.age = 0f;
+            f.leaving = false;
             if (f.circling)
             {
                 // a wide loop ahead and to one side, wheeling above the roofs
@@ -140,6 +155,7 @@ namespace Ghuri
                 b.shade = Rand(0.8f, 1.15f);
                 b.scale = Rand(3.0f, 3.7f);     // drawn well over life size so they still read at this distance
                 b.bank = 0f;
+                b.flapMix = 1f;
                 if (f.circling)
                     b.offset = new Vector3(Rand(-1.2f, 1.2f), Rand(-0.8f, 0.8f), -i * 0.085f - Rand(0f, 0.03f));   // x: across the loop, y: height, z: trailing angle (rad)
                 else
@@ -149,9 +165,21 @@ namespace Ghuri
                     float s = (i % 2 == 0) ? 1f : -1f;
                     b.offset = new Vector3(s * k * 1.5f + Rand(-0.4f, 0.4f), Rand(-0.6f, 0.6f) - k * 0.3f, -k * 1.8f + Rand(-0.5f, 0.5f));
                 }
-                b.pos = b.prevPos = FlockPos(f, b, 0f);
+                b.pos = b.prevPos = FlockPos(f, b, _clock);
+                b.fwd = InitialHeading(f, b);
             }
         }
+
+        Vector3 InitialHeading(Flock f, Bird b)
+        {
+            if (!f.circling) return new Vector3(f.vel.x, 0, f.vel.z).normalized;
+            // tangent of the loop at this bird
+            float a = f.angle + b.offset.z, dir = Mathf.Sign(f.angSpeed);
+            return new Vector3(-Mathf.Sin(a) * dir, 0f, Mathf.Cos(a) * 0.75f * dir).normalized;
+        }
+
+        /// <summary>0 to 1: grows in over the first second of a pass and out over the last 1.5 s, so a flock never pops.</summary>
+        static float Presence(Flock f) => Mathf.Clamp01(f.age) * Mathf.Clamp01((f.life - f.age) / 1.5f);
 
         Vector3 FlockPos(Flock f, Bird b, float time)
         {
@@ -172,7 +200,16 @@ namespace Ghuri
         /// <param name="runSpeed">current forward speed, m/s (0 on the title screen)</param>
         public void Tick(Vector3 player, Vector3 camera, float runSpeed, float dt)
         {
-            float time = Time.time;
+            _clock += dt;
+            float time = _clock;
+            // steady anchor: z with the run (also follows the track's origin shifts), x fixed, y eased after the roofs
+            if (!_anchored || Mathf.Abs(player.z - _anchor.z) > 30f || Mathf.Abs(player.y - _anchor.y) > 20f)
+            {
+                _anchor = new Vector3(0f, player.y, player.z);
+                _anchored = true;
+            }
+            _anchor.z = player.z;
+            _anchor.y = Mathf.Lerp(_anchor.y, player.y, 1f - Mathf.Exp(-0.4f * dt));
             int vi = 0;
             Color tint = Shader.GetGlobalColor(IdTint);
             if (tint.maxColorComponent < 0.01f) tint = Color.white;
@@ -186,41 +223,51 @@ namespace Ghuri
                     f.angle += f.angSpeed * dt;
                     // the loop moves with the run but a bit slower than the kid, so it slowly comes closer
                     f.centre.z -= f.drift * dt * (runSpeed > 0.1f ? 1f : 0.25f);
-                    if (f.centre.z < 30f || f.age > f.life) Respawn(f, 0f);
+                    // too close: wind the pass down (climb away and fade) rather than vanish
+                    if (f.centre.z < 34f && f.life - f.age > 1.5f) f.life = f.age + 1.5f;
+                    if (f.age >= f.life) Respawn(f, 0f);
+                    else if (f.life - f.age < 1.5f) f.height += 4f * dt;
                 }
                 else
                 {
                     f.centre += f.vel * dt;
-                    if (Mathf.Abs(f.centre.x) > 50f || f.age > f.life) Respawn(f, 0f);
+                    if (Mathf.Abs(f.centre.x) > 46f && f.life - f.age > 1.5f && Mathf.Sign(f.centre.x) == Mathf.Sign(f.vel.x)) f.life = f.age + 1.5f;
+                    if (f.age >= f.life) Respawn(f, 0f);
                 }
+                float presence = Presence(f);
 
                 for (int i = 0; i < f.birds.Length; i++)
                 {
                     var b = f.birds[i];
                     b.prevPos = b.pos;
                     b.pos = FlockPos(f, b, time);
-                    // heading follows its motion against the skyline, plus a little of the run's forward speed
+                    // heading follows its motion against the skyline, plus a little of the run's forward speed,
+                    // eased so frame-time noise and the gentle wander don't make it twitch
                     Vector3 v = (b.pos - b.prevPos) / Mathf.Max(dt, 1e-4f) + Vector3.forward * runSpeed * 0.15f;
-                    if (v.sqrMagnitude < 0.01f) v = Vector3.forward;
-                    var fwd = v.normalized;
+                    if (v.sqrMagnitude > 0.01f && dt > 0f)
+                        b.fwd = Vector3.Slerp(b.fwd, v.normalized, 1f - Mathf.Exp(-5f * dt));
+                    if (b.fwd.sqrMagnitude < 0.5f) b.fwd = Vector3.forward;
+                    var fwd = b.fwd.normalized;
                     // circling birds bank a steady 22 degrees into the loop; crossing birds fly level
                     float turn = f.circling ? Mathf.Sign(f.angSpeed) * 22f : 0f;   // positive rolls the right wing up, i.e. a left turn
                     b.bank = Mathf.Lerp(b.bank, turn, 1f - Mathf.Exp(-3f * dt));
 
-                    // bursts of flapping between short glides with the wings held slightly up
+                    // bursts of flapping between short glides with the wings held slightly up; the two poses
+                    // cross-fade over about a quarter of a second
                     b.phase += b.flapHz * Mathf.PI * 2f * dt;
                     bool gliding = time < b.glideUntil;
                     if (!gliding && time > b.flapUntil)
                     {
-                        b.glideUntil = time + Rand(0.5f, 1.4f);
+                        b.glideUntil = time + Rand(0.6f, 1.4f);
                         b.flapUntil = b.glideUntil + Rand(1.0f, 2.6f);
                     }
-                    float flap = gliding ? 0.16f : 0.1f + Mathf.Sin(b.phase) * 0.8f;
-                    float tipFlap = gliding ? -0.08f : Mathf.Sin(b.phase - 0.75f) * 0.5f;
-
+                    b.flapMix = Mathf.MoveTowards(b.flapMix, gliding ? 0f : 1f, dt * 4f);
+                    float m = b.flapMix * b.flapMix * (3f - 2f * b.flapMix);
+                    float flap = Mathf.Lerp(0.16f, 0.1f + Mathf.Sin(b.phase) * 0.8f, m);
+                    float tipFlap = Mathf.Lerp(-0.08f, Mathf.Sin(b.phase - 0.75f) * 0.5f, m);
                     var rot = Quaternion.AngleAxis(b.bank, fwd) * Quaternion.LookRotation(fwd, Vector3.up);
-                    Vector3 wp = player + b.pos;
-                    float s = b.scale;
+                    Vector3 wp = _anchor + b.pos;
+                    float s = b.scale * presence;
                     float haze = Mathf.Clamp01((Vector3.Distance(wp, camera) - 60f) / 140f) * 0.25f;
                     var col = baseCol * b.shade; col.a = 1f - haze;
 

@@ -38,9 +38,11 @@ namespace Ghuri
         float _assistUntil;
         bool _tutorialRun;
         float _lastGlideHint;
-        bool _isMobile, _testWind;
-        string _hintLane, _hintJump, _hintSlide, _hintGlide, _nearMissText, _kiteWindText;
-        string _hintClimb, _hintWallRun;
+        bool _isMobile, _testWind, _birdLog;
+        readonly Vector2[,] _birdPx = new Vector2[4, 3];
+        readonly float[] _birdJerk = new float[4];
+        int _birdFrames;
+        string _nearMissText, _kiteWindText, _hintWallRun;
         int _climbs, _wallRuns;
 
         // Test capture. "GHURI.exe -ghcapture <folder>" saves a title shot and a set of run shots, then quits.
@@ -88,19 +90,11 @@ namespace Ghuri
             _perf.SetQuality(_save.Quality, _isMobile);
             _ui.ShowFps = Debug.isDebugBuild || (Application.absoluteURL != null && Application.absoluteURL.Contains("fps"));
 
-            _hintLane = Strings.Get(_isMobile ? "hint_lane" : "hint_lane_kb");
-            _hintJump = Strings.Get(_isMobile ? "hint_jump" : "hint_jump_kb");
-            _hintSlide = Strings.Get(_isMobile ? "hint_slide" : "hint_slide_kb");
-            _hintGlide = Strings.Get(_isMobile ? "hint_glide" : "hint_glide_kb");
-            _hintClimb = Strings.Get("hint_climb");
             _hintWallRun = Strings.Get("hint_wallrun");
             _nearMissText = Strings.Get("near_miss");
             _kiteWindText = Strings.Get("kite_wind");
 
             WireEvents();
-            _ui.TouchCommand += c => _input.Press(c);
-            _ui.TouchHold += h => _input.ButtonHeld = h;
-            _ui.ShowTouch = _isMobile;
             _ui.SetToggles(_save.Muted, _save.Quality, _save.ShakeOn);
             GoToTitle();
 
@@ -116,7 +110,7 @@ namespace Ghuri
                 if (args[i] == "-ghparkour") _track.ParkourTest = true;
             for (int i = 0; i < args.Length; i++)
             {
-                if (args[i] == "-ghtouch") _ui.ShowTouch = true;
+                if (args[i] == "-ghtouch") _input.ForceTouch();   // test switch: show the swipe instructions on a desktop
                 if (args[i] == "-ghwind") _testWind = true;   // test switch: force Kite Wind at 85 m so the HUD timer shows up in shots
                 if (args[i] == "-ghfilm") { _film = true; Time.captureFramerate = 30; }   // test switch: record every frame of each move on a fixed clock
                 if (args[i] == "-ghside") _sideCam = true;
@@ -126,7 +120,8 @@ namespace Ghuri
                 if (args[i] == "-ghnovice") _novice = true;   // test switch: first run with no input at all, to see how far the safety net carries
                 if (args[i] == "-ghskyline") { _scrollTest = true; _skylineTest = true; }   // test switch: still title camera, skyline grows fast and changes district twice
                 if (args[i] == "-ghbirds") { _scrollTest = true; _birdFilm = true; Time.captureFramerate = 30; }   // test switch: every frame for 2 s from a still camera
-                if (args[i] == "-ghover") _testOver = true;   // test switch: after the run shots, pause, then crash, and capture both screens
+                if (args[i] == "-ghover") _testOver = true;
+                if (args[i] == "-ghbirdlog") { _birdLog = true; Time.captureFramerate = 30; }   // test switch: log how evenly the birds move on screen during a run   // test switch: after the run shots, pause, then crash, and capture both screens
             }
             for (int i = 0; i < args.Length - 1; i++)
                 if (args[i] == "-ghcluster") int.TryParse(args[i + 1], out _track.ForceCluster);
@@ -316,7 +311,7 @@ namespace Ghuri
             float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             _input.Tick();
-            if (Input.touchCount > 0) _ui.ShowTouch = true;   // first touch means a touch screen, so keep the buttons up from now on
+            _ui.SetControls(_input.UsingTouch);
             if (_input.AnyInputThisFrame || _input.TappedThisFrame) _audio.Unlock();
 
             switch (_state)
@@ -394,6 +389,28 @@ namespace Ghuri
                 ScreenCapture.CaptureScreenshot(ff);
                 _filmTotal++;
                 _filmLeft -= Time.deltaTime;
+            }
+            if (_birdLog && _state == GameState.Run)
+            {
+                // screen-space second difference per frame: steady motion gives small numbers, a jerk gives a spike
+                for (int k = 0; k < 4; k++)
+                {
+                    // the 4th "bird" is a still point in the sky: its numbers are what the camera alone causes
+                    // measured against a sky point carried along the same way, so camera sway and shake cancel out
+                    var bw = k < 3 ? _birds.DebugBird(k) : _birds.DebugAnchor + new Vector3(12f, 16f, 45f);
+                    Vector3 sb = _cam.Cam.WorldToScreenPoint(bw);
+                    Vector3 sr = _cam.Cam.WorldToScreenPoint(_birds.DebugAnchor + new Vector3(0f, 14f, 50f));
+                    Vector2 p = (Vector2)(sb - sr);
+                    bool shown = (k == 3 || _birds.DebugShown(k)) && sb.z > 0f && sb.x > 0 && sb.x < Screen.width && sb.y > 0 && sb.y < Screen.height;
+                    if (!shown) { _birdPx[k, 0] = _birdPx[k, 1] = _birdPx[k, 2] = new Vector2(float.NaN, 0); continue; }
+                    _birdPx[k, 2] = _birdPx[k, 1]; _birdPx[k, 1] = _birdPx[k, 0]; _birdPx[k, 0] = p;
+                    if (_birdFrames > 2 && !float.IsNaN(_birdPx[k, 2].x)) _birdJerk[k] = Mathf.Max(_birdJerk[k], (_birdPx[k, 0] - 2f * _birdPx[k, 1] + _birdPx[k, 2]).magnitude);
+                }
+                if (++_birdFrames % 30 == 0)
+                {
+                    Debug.Log($"[GHURI] birdjerk t={_birdFrames / 30} px: {_birdJerk[0]:0.0} {_birdJerk[1]:0.0} {_birdJerk[2]:0.0} still={_birdJerk[3]:0.0} jumping={!_player.Grounded}");
+                    _birdJerk[0] = _birdJerk[1] = _birdJerk[2] = _birdJerk[3] = 0f;
+                }
             }
             _captureClock += Time.unscaledDeltaTime;
             if (_novice)
@@ -533,19 +550,21 @@ namespace Ghuri
             _ui.UpdateHud(_score.Score, Mathf.FloorToInt(_score.Distance), _player.Tokens,
                 _player.KiteWindActive ? _player.KiteWindTime / assets.runner.kiteWindDuration : 0f);
 
+            if (_input.AnyInputThisFrame) _ui.ControlsInput();
+
             // Basic hints only on the tutorial run. Glide, climb and wall-run hints show on any run until learnt.
             string hint = null;
             string key = _track.HintAhead(_player.Position.z, 20f);
             if (key != null)
             {
-                if (_tutorialRun && key == "lane") hint = _hintLane;
-                else if (_tutorialRun && key == "jump") hint = _hintJump;
-                else if (_tutorialRun && key == "slide") hint = _hintSlide;
-                else if (key == "glide" && !_save.GlideHintSeen) { hint = _hintGlide; _lastGlideHint = Time.time; }
-                else if (key == "climb" && _climbs < 2) hint = _hintClimb;
+                if (_tutorialRun && key == "lane") hint = Hint("hint_lane");
+                else if (_tutorialRun && key == "jump") hint = Hint("hint_jump");
+                else if (_tutorialRun && key == "slide") hint = Hint("hint_slide");
+                else if (key == "glide" && !_save.GlideHintSeen) { hint = Hint("hint_glide"); _lastGlideHint = Time.time; }
+                else if (key == "climb" && _climbs < 2) hint = Hint("hint_climb");
                 else if (key == "wallrun" && _wallRuns < 2) hint = _hintWallRun;
             }
-            if (_player.KiteWindActive && !_save.GlideHintSeen && Time.time - _lastGlideHint < 6f) hint = _hintGlide;
+            if (_player.KiteWindActive && !_save.GlideHintSeen && Time.time - _lastGlideHint < 6f) hint = Hint("hint_glide");
             if (_player.Gliding) _save.MarkGlideHintSeen();
             _ui.SetHint(hint);
 
@@ -554,6 +573,9 @@ namespace Ghuri
             float night = _day.Night;
             _audio.SetMix(0.55f, 0.1f + night * 0.18f + (_player.KiteWindActive ? 0.3f : 0f));
         }
+
+        /// <summary>A hint in the words for the device in use: swipes on touch, keys otherwise.</summary>
+        string Hint(string key) => Strings.Get(_input.UsingTouch ? key : key + "_kb");
 
         void AfterMove(float dt)
         {
