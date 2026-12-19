@@ -18,7 +18,36 @@ export class Geo {
     this.o = [0, 0, 0];   // offset added to every point, for baking many pieces into one mesh
   }
 
+  // The curved-world bend moves vertices, not pixels, so a long face must have vertices along its length:
+  // a 100 m wall with corners only at its ends would slide sideways as one straight piece and drift off its
+  // lanes near the camera. Faces longer than MaxSeg along z are cut into strips across their long edges.
   quad(g, p0, p1, p2, p3, t0, t1, t2, t3, sw0 = 0, sw1 = 0, d = null) {
+    const MaxSeg = 3;
+    const span01 = Math.abs(p1[2] - p0[2]), span12 = Math.abs(p2[2] - p1[2]);
+    const span = Math.max(span01, span12);
+    if (span <= MaxSeg) { this.emit(g, p0, p1, p2, p3, t0, t1, t2, t3, sw0, sw1, d); return; }
+    const n = Math.ceil(span / MaxSeg);
+    const L = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
+    const dk = d || [0, 0, 0, 0];
+    const lf = (a, b, f) => a + (b - a) * f;
+    if (span01 >= span12) {
+      // long edges p0->p1 and p3->p2
+      for (let s = 0; s < n; s++) {
+        const f0 = s / n, f1 = (s + 1) / n;
+        this.emit(g, L(p0, p1, f0), L(p0, p1, f1), L(p3, p2, f1), L(p3, p2, f0), L(t0, t1, f0), L(t0, t1, f1), L(t3, t2, f1), L(t3, t2, f0),
+          sw0, sw1, [lf(dk[0], dk[1], f0), lf(dk[0], dk[1], f1), lf(dk[3], dk[2], f1), lf(dk[3], dk[2], f0)]);
+      }
+    } else {
+      // long edges p1->p2 and p0->p3
+      for (let s = 0; s < n; s++) {
+        const f0 = s / n, f1 = (s + 1) / n;
+        this.emit(g, L(p0, p3, f0), L(p1, p2, f0), L(p1, p2, f1), L(p0, p3, f1), L(t0, t3, f0), L(t1, t2, f0), L(t1, t2, f1), L(t0, t3, f1),
+          sw0, sw1, [lf(dk[0], dk[3], f0), lf(dk[1], dk[2], f0), lf(dk[1], dk[2], f1), lf(dk[0], dk[3], f1)]);
+      }
+    }
+  }
+
+  emit(g, p0, p1, p2, p3, t0, t1, t2, t3, sw0 = 0, sw1 = 0, d = null) {
     const ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2];
     const bx = p2[0] - p0[0], by = p2[1] - p0[1], bz = p2[2] - p0[2];
     let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;

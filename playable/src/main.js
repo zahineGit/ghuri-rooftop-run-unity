@@ -721,4 +721,4 @@ build().then(() => {
   document.body.classList.add('ready');
   ui.end.classList.add('show');
 });
-window.__ghuri = { S, NETWORK, act: (d) => onAction(d) };   // for automated testing
+window.__ghuri = { S, NETWORK, camera, act: (d) => onAction(d) };   // for automated testing
