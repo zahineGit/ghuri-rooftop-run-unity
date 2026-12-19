@@ -3,37 +3,37 @@ using UnityEngine;
 namespace Ghuri
 {
     /// <summary>
-    /// Sky dome, the painted Old Dhaka skyline and the runaway kite, all following the player. The skyline is a
-    /// cylinder arc that travels with the camera, so it reads as infinitely far away.
+    /// Sky dome, the painted Old Dhaka skyline and the runaway kite, all following the player. The skyline is two
+    /// half-arcs travelling with the camera, so it reads as infinitely far away: one from the middle of the view
+    /// out to the left, one out to the right. Both stream outward as you run (see GhuriBackdrop.shader).
     /// </summary>
     public class Environment
     {
         const float BackdropRadius = 230f;
         const float BackdropSpanDeg = 130f;
         const float BackdropEyeV = 0.5f;   // the painting's v that sits at eye level
-        // How far the side strips slide per metre run, in painting widths. Works out to about 1.8 deg/s at
-        // start speed and 4.5 at top speed, roughly the parallax of a city 200 m away.
-        const float BackdropScrollPerMetre = 0.0015f;
+        // How far the skyline streams outward per metre run, in painting widths. Works out to about 3 deg/s at
+        // start speed and 7 at top speed: brisk enough to read as travel, slow enough to stay in the distance.
+        const float BackdropScrollPerMetre = 0.0024f;
         static readonly int IdScroll = Shader.PropertyToID("_GH_BackdropScroll");
         float _scroll, _lastCamZ;
         public float TestScrollSpeed;   // capture/test hook: painting widths per second with the camera parked
         bool _haveCamZ;
 
-        // Each district has its own skyline painting. The landmark in its centre slowly grows as you run towards
-        // it, and on a district change the next painting fades in through the haze at normal size.
-        const float GrowPerMetre = 0.0009f;   // roughly +25% over a 280 m district
-        const float MaxGrow = 1.4f;
-        const float SwapSeconds = 2.4f;
+        // Each district has its own skyline painting. A new one starts coming out of the middle when the kid
+        // enters the district, pushing the old one outward; once the old one has left both edges it is dropped.
+        // A district reached while that is still happening waits its turn, so at most two show at once.
+        const float HalfWidth = 0.5f;     // painting widths across one half-arc; matches HALF_W in the shader
+        const float SwapSoft = 0.04f;     // matches SWAP_SOFT in the shader
         static readonly int IdPaintA = Shader.PropertyToID("_GH_BackdropA");
         static readonly int IdPaintB = Shader.PropertyToID("_GH_BackdropB");
         static readonly int IdSwap = Shader.PropertyToID("_GH_BackdropSwap");
         readonly Texture[] _paintings;
-        int _shown, _next = -1;
-        float _swap, _growA = 1f, _growB = 1f;
-        public float TestGrowSpeed;     // capture/test hook: growth per second with the camera parked
+        int _shown, _next = -1, _queued = -1;
+        float _swapAt;
 
         readonly Transform _sky;
-        readonly Transform _backdrop;
+        readonly Transform _backdropL, _backdropR;
         readonly float _backdropH;
         readonly Transform _kite;
         readonly LineRenderer _string;
@@ -51,7 +51,13 @@ namespace Ghuri
             _paintings = a.backdrops != null && a.backdrops.Length > 0 ? a.backdrops : new[] { tex };
             if (tex != null) aspect = tex.width / (float)tex.height;
             _backdropH = BackdropRadius * BackdropSpanDeg * Mathf.Deg2Rad / aspect;
-            _backdrop = PoolFactory.MeshObject("SkylineBackdrop", BuildArc(BackdropRadius, BackdropSpanDeg, _backdropH, 32), a.backdropMat, parent);
+            // two halves, the same painting material with the side flipped
+            var matL = new Material(a.backdropMat) { name = "BackdropLeft" };
+            matL.SetFloat("_Side", -1f);
+            var matR = new Material(a.backdropMat) { name = "BackdropRight" };
+            matR.SetFloat("_Side", 1f);
+            _backdropL = PoolFactory.MeshObject("SkylineLeft", BuildHalfArc(BackdropRadius, BackdropSpanDeg * 0.5f, _backdropH, 16, -1f), matL, parent);
+            _backdropR = PoolFactory.MeshObject("SkylineRight", BuildHalfArc(BackdropRadius, BackdropSpanDeg * 0.5f, _backdropH, 16, 1f), matR, parent);
 
             _kite = PoolFactory.MeshObject("RunawayKite", m.RunawayKite, a.worldEmissive, parent);
 
@@ -69,7 +75,8 @@ namespace Ghuri
             _string.alignment = LineAlignment.View;
         }
 
-        static Mesh BuildArc(float r, float spanDeg, float h, int segs)
+        /// <summary>One half of the skyline: from straight ahead (u = 0) round to this side's edge (u = 1).</summary>
+        static Mesh BuildHalfArc(float r, float spanDeg, float h, int segs, float side)
         {
             var v = new Vector3[(segs + 1) * 2];
             var uv = new Vector2[v.Length];
@@ -77,7 +84,7 @@ namespace Ghuri
             for (int i = 0; i <= segs; i++)
             {
                 float u = i / (float)segs;
-                float ang = (u - 0.5f) * spanDeg * Mathf.Deg2Rad;
+                float ang = side * u * spanDeg * Mathf.Deg2Rad;
                 var p = new Vector3(Mathf.Sin(ang) * r, 0, Mathf.Cos(ang) * r);
                 v[i * 2] = p;
                 v[i * 2 + 1] = p + new Vector3(0, h, 0);
@@ -90,38 +97,34 @@ namespace Ghuri
                     tri[k + 3] = b; tri[k + 4] = b + 3; tri[k + 5] = b + 2;
                 }
             }
-            var m = new Mesh { name = "BackdropArc", vertices = v, uv = uv, triangles = tri };
-            m.bounds = new Bounds(new Vector3(0, h * 0.5f, r * 0.5f), new Vector3(r * 2.5f, h * 2f, r * 2.5f));
+            var m = new Mesh { name = side < 0 ? "BackdropLeft" : "BackdropRight", vertices = v, uv = uv, triangles = tri };
+            m.bounds = new Bounds(new Vector3(side * r * 0.5f, h * 0.5f, r * 0.5f), new Vector3(r * 2.5f, h * 2f, r * 2.5f));
             return m;
         }
-
         /// <param name="pull">0 lets the kite fly free ahead, 1 reels it in to the kid's hand (Kite Wind)</param>
         public void Tick(Vector3 cameraPos, Vector3 player, Vector3 hand, float pull, bool title)
         {
             _sky.position = cameraPos;
             // rides with the camera, with a touch of vertical parallax so jumps still read against the skyline
-            _backdrop.position = new Vector3(cameraPos.x * 0.97f, cameraPos.y - player.y * 0.35f - BackdropEyeV * _backdropH, cameraPos.z);
-            // side strips slide outward with forward camera travel; the snap back on a new run is ignored
+            var bp = new Vector3(cameraPos.x * 0.97f, cameraPos.y - player.y * 0.35f - BackdropEyeV * _backdropH, cameraPos.z);
+            _backdropL.position = bp; _backdropR.position = bp;
+            // both halves stream outward with forward camera travel; the snap back on a new run is ignored
             float dz = cameraPos.z - _lastCamZ;
             if (_haveCamZ && dz > 0f && dz < 5f) _scroll += dz * BackdropScrollPerMetre;
             _scroll += TestScrollSpeed * Time.deltaTime;
-            float run = _haveCamZ && dz > 0f && dz < 5f ? dz : 0f;
             _lastCamZ = cameraPos.z; _haveCamZ = true;
             Shader.SetGlobalFloat(IdScroll, _scroll);
 
-            // grow the landmark ahead and advance any crossfade to the next district's skyline
-            float grow = run * GrowPerMetre + TestGrowSpeed * Time.deltaTime;
-            _growA = Mathf.Min(MaxGrow, _growA + grow);
-            if (_next >= 0)
+            // once the incoming district has reached both outer edges, it is the only one on screen
+            if (_next >= 0 && _scroll - _swapAt > HalfWidth + SwapSoft * 2f)
             {
-                _growB = Mathf.Min(MaxGrow, _growB + grow);
-                _swap += Time.deltaTime / SwapSeconds;
-                if (_swap >= 1f) { _shown = _next; _growA = _growB; _next = -1; _swap = 0f; }
+                _shown = _next; _next = -1;
+                if (_queued >= 0 && _queued != _shown) StartDistrict(_queued);
+                _queued = -1;
             }
             Shader.SetGlobalTexture(IdPaintA, _paintings[_shown]);
             Shader.SetGlobalTexture(IdPaintB, _paintings[_next >= 0 ? _next : _shown]);
-            float f = Mathf.SmoothStep(0f, 1f, _swap);
-            Shader.SetGlobalVector(IdSwap, new Vector4(_next >= 0 ? f : 0f, _growA, _growB, 0f));
+            Shader.SetGlobalVector(IdSwap, new Vector4(_next >= 0 ? _swapAt : -1e6f, 0f, 0f, 0f));
 
             float t = Time.time;
             Vector3 kitePos;
@@ -156,13 +159,20 @@ namespace Ghuri
         public void SetDistrict(int d)
         {
             if (d < 0 || d >= _paintings.Length || _paintings[d] == null) return;
-            if (_next < 0 && d != _shown) { _next = d; _swap = 0f; _growB = 1f; Debug.Log($"[GHURI] skyline {_shown} -> {d} (grown {_growA:0.00})"); }
+            if (_next < 0) { if (d != _shown) StartDistrict(d); }
+            else if (d != _next) _queued = d;
         }
 
-        /// <summary>New run: snap back to the first district's skyline at normal size, without a fade.</summary>
+        void StartDistrict(int d)
+        {
+            _next = d; _swapAt = _scroll;
+            Debug.Log($"[GHURI] skyline {_shown} -> {d} at scroll {_scroll:0.000}");
+        }
+
+        /// <summary>New run: back to the first district's skyline.</summary>
         public void ResetSkyline()
         {
-            _shown = 0; _next = -1; _swap = 0f; _growA = _growB = 1f;
+            _shown = 0; _next = -1; _queued = -1;
         }
 
         public void Shift(float dz)

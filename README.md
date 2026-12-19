@@ -18,7 +18,7 @@
 
 - **Six moves** on top of lane running: jump, slide, a one-hand vault over low walls, a pull-up onto higher roofs, a wall run along building walls across gaps too wide to jump, and a landing roll after big drops.
 - **An endless city that doesn't repeat:** 12 rooftop types in 3 districts, picked by rules, each dressed with its own prop groups, weathering, laundry and graffiti.
-- **A living skyline:** the sides of the painted backdrop scroll outward with your speed, the landmark ahead slowly grows, each district has its own skyline, and flocks of pigeons circle overhead.
+- **A living skyline:** the painted backdrop is two halves that stream outward from the sun ahead as you run, left half to the left and right half to the right, so new city keeps rising out of the haze in front of you. Each district's skyline arrives the same way, pushing the last one out to the edges, and flocks of pigeons circle overhead.
 - **Feel first:** coyote time, input buffering, a brace window for late jumps at ledges, a camera that frames each move, and a first run tuned so every new player gets past the first 20 seconds.
 - **Built for phones:** custom lightweight shaders, pooling with no allocations during a run, and a governor that trades shadows, glow and resolution for frame rate only when the device keeps struggling.
 
@@ -109,7 +109,7 @@ Windows builds hold 60 FPS at 1366×768 in landscape and portrait, and the brows
 | Concepts and textures | Gemini, Tripo image tool | Style frames, prop concepts, skyline paintings, surface textures ([`art/concepts`](art/concepts)) |
 | 3D models | Tripo | The kid and 9 props, kept light for phones |
 | Rig and animation | Mixamo | Humanoid rig and 11 animations |
-| Texture tooling | [`tools/`](tools) | Makes textures tile, builds normal maps, the graffiti decal, the weathering atlas, and cleans and loops the skyline paintings |
+| Texture tooling | [`tools/`](tools) | Makes textures tile, builds normal maps, the graffiti decal, the weathering atlas, and cleans the skyline paintings (birds and painted sun removed) and makes each loop end to end |
 
 ## Running the project
 

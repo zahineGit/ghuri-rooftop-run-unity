@@ -1,6 +1,7 @@
-// GHURI backdrop prep. Paints the birds out of the skyline painting and makes its two side strips tile,
-// so the game can scroll the left side left and the right side right while the centre (sun, mosque,
-// minaret) holds still. Driven by make-backdrop.ps1.
+// GHURI backdrop prep. Paints the birds and the sun disc out of a skyline painting and makes the whole
+// painting loop end to end, so the game can stream it outward from the middle of the screen in both
+// directions forever. The sun is drawn by the shader instead, fixed at the centre of the horizon.
+// Driven by make-backdrop.ps1.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -127,7 +128,64 @@ public static class BackdropTool
         return count;
     }
 
-    // ---------------------------------------------------------------- tiling side strips
+    // ---------------------------------------------------------------- sun removal
+
+    /// Finds the brightest blob in the box (the painted sun), then fills the disc and its bright core from the
+    /// surrounding sky. Only pixels brighter than the sky around the disc are replaced, so buildings in front stay.
+    public static string RemoveSun(int x0, int y0, int x1, int y1)
+    {
+        // the disc is the near-white core: everything within a few levels of the brightest pixel in the box
+        float peak = 0;
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) peak = Math.Max(peak, Lum(y * W + x));
+        double sx = 0, sy = 0; int n = 0;
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
+            if (Lum(y * W + x) > peak - 5f) { sx += x; sy += y; n++; }
+        if (n < 20) return "sun: none found";
+        float cx = (float)(sx / n), cy = (float)(sy / n), r = (float)Math.Sqrt(n / Math.PI);
+        // sky level just outside the disc
+        float ring = 0; int rn = 0;
+        for (int a = 0; a < 64; a++)
+        {
+            double t = a * Math.PI * 2 / 64;
+            int x = (int)(cx + Math.Cos(t) * r * 3f), y = (int)(cy + Math.Sin(t) * r * 3f);
+            if (x < 0 || y < 0 || x >= W || y >= H) continue;
+            ring += Lum(y * W + x); rn++;
+        }
+        ring /= Math.Max(1, rn);
+        int R0 = (int)(r * 3.4f);
+        int bx0 = Math.Max(1, (int)cx - R0), bx1 = Math.Min(W - 1, (int)cx + R0), by0 = Math.Max(1, (int)cy - R0), by1 = Math.Min(H - 1, (int)cy + R0);
+        int bw = bx1 - bx0, bh = by1 - by0;
+        var mask = new bool[bw * bh]; int count = 0;
+        for (int y = by0 + 1; y < by1 - 1; y++) for (int x = bx0 + 1; x < bx1 - 1; x++)
+        {
+            float dx = x - cx, dy = y - cy;
+            if (dx * dx + dy * dy < (r * 1.9f) * (r * 1.9f) && Lum(y * W + x) > ring + 10f) { mask[(y - by0) * bw + (x - bx0)] = true; count++; }
+        }
+        for (int it = 0; it < 1500; it++)
+            for (int y = 1; y < bh - 1; y++) for (int x = 1; x < bw - 1; x++)
+            {
+                if (!mask[y * bw + x]) continue;
+                int i = (y + by0) * W + (x + bx0);
+                R[i] = (R[i - 1] + R[i + 1] + R[i - W] + R[i + W]) * 0.25f;
+                G[i] = (G[i - 1] + G[i + 1] + G[i - W] + G[i + W]) * 0.25f;
+                B[i] = (B[i - 1] + B[i + 1] + B[i - W] + B[i + W]) * 0.25f;
+            }
+        // soften the rest of the halo so no bright smudge travels with the scroll
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+        {
+            float dx = x - cx, dy = y - cy, d = (float)Math.Sqrt(dx * dx + dy * dy) / (r * 6f);
+            if (d >= 1f) continue;
+            int i = y * W + x;
+            float k = (1f - d) * (1f - d) * 0.18f;   // up to 18% pull towards the ring level, fading out
+            float l = Lum(i);
+            if (l <= ring) continue;
+            float s = 1f - k * (l - ring) / Math.Max(1f, l);
+            R[i] *= s; G[i] *= s; B[i] *= s;
+        }
+        return "sun at " + cx.ToString("0") + "," + cy.ToString("0") + " r=" + r.ToString("0.0") + " filled " + count + " px";
+    }
+
+    // ---------------------------------------------------------------- tiling
 
     /// Rewrites columns [dst, dst + o) as a blend from A, the columns at srcA that naturally continue the
     /// strip's other end, into B, the columns at srcB. The cut follows a minimum-error seam so buildings get
@@ -209,6 +267,25 @@ public static class BackdropTool
                 B[j] = aB[k] + (bB[k] - aB[k]) * t;
             }
         }
+    }
+
+    /// Makes the whole painting loop: the last o columns blend into the first o, so the loop runs over [o, W)
+    /// and column W-1 leads straight into column o. Logs the loop start as a fraction of the width.
+    public static string RunLoop(string src, string dst, int o, string boxes, string sunBox)
+    {
+        Load(src);
+        string log = "";
+        foreach (var bx in boxes.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = Array.ConvertAll(bx.Split(','), s => int.Parse(s.Trim()));
+            log += "specks " + bx + " -> " + RemoveSpecks(p[0], p[1], p[2], p[3], p[4]) + " px\n";
+        }
+        var sb = Array.ConvertAll(sunBox.Split(','), s => int.Parse(s.Trim()));
+        log += RemoveSun(sb[0], sb[1], sb[2], sb[3]) + "\n";
+        Quilt(W - o, W - o, 0, o);
+        Save(dst);
+        log += "W=" + W + " H=" + H + " loopStart=" + o + " (" + (o / (float)W).ToString("0.00000") + ")";
+        return log;
     }
 
     /// The left strip tiles over [0, splitL - o) and the right over [splitR + o, W). Columns between a split

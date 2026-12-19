@@ -436,10 +436,11 @@ namespace Ghuri
                 if (_captureClock > 2f && !_birdFilm) _env.TestScrollSpeed = 0.02f;
                 if (_skylineTest)
                 {
-                    if (_captureClock > 2f) _env.TestGrowSpeed = 0.12f;
-                    if (_captureClock > 5f) _env.SetDistrict(_captureClock > 9f ? 2 : 1);
+                    // fast scroll; the next district starts at 3 s and the one after queues behind it
+                    if (_captureClock > 2f) _env.TestScrollSpeed = 0.08f;
+                    if (_captureClock > 3f) _env.SetDistrict(_captureClock > 6f ? 2 : 1);
                 }
-                int frames = _birdFilm ? 60 : _skylineTest ? 26 : 9;
+                int frames = _birdFilm ? 60 : _skylineTest ? 40 : 9;
                 if (_captureClock >= _skyNext && _skyFrame < frames)
                 {
                     ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(_captureDir, $"scroll_{_skyFrame++:00}.png"));
