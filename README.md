@@ -2,7 +2,9 @@
 
 **A 3D parkour endless runner across the rooftops of Old Dhaka at sunset.** A kid chases a runaway kite (*ghuri* in Bangla) from roof to roof: vaulting walls, climbing ledges, wall-running across gaps and riding the Kite Wind.
 
-**▶ [Play it in your browser](https://zahinegit.github.io/ghuri-rooftop-run/)** (phone or desktop, no install)
+**▶ [Play it in your browser](https://zahinegit.github.io/ghuri-rooftop-run/)** (phone or desktop, no install), or on **[itch.io](https://zahine.itch.io/ghuri-rooftop-run)**
+
+**▶ [Try the playable ad](https://zahinegit.github.io/ghuri-rooftop-run/playable/)**: 25 seconds, built with three.js ([source](playable))
 
 ![Kite Wind over the rooftops](docs/media/hero-kite-wind.jpg)
 
