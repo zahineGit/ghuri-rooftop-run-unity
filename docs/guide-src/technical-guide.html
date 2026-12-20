@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GHURI – Rooftop Run · Technical Guide</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+  :root { --plum:#3b2140; --gold:#c9902e; --amber:#f3c59b; --ink:#231a26; --muted:#6c5d6f; --line:#e6dbe0; --soft:#faf5f2; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: var(--ink); margin: 0; }
+  h1, h2, h3 { color: var(--plum); line-height: 1.2; }
+  h2 { font-size: 16pt; margin: 0 0 8px; padding-bottom: 5px; border-bottom: 2px solid var(--gold); break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 12px 0 4px; break-after: avoid; }
+  p { margin: 0 0 7px; }
+  code, .path { font-family: Consolas, "Courier New", monospace; font-size: 8.8pt; background: #f4ecef; padding: 0 3px; border-radius: 3px; color: #4a2450; }
+  pre { font-family: Consolas, monospace; font-size: 8.6pt; background: #2a1c2e; color: #f6e7d8; padding: 8px 10px; border-radius: 6px; white-space: pre-wrap; margin: 4px 0 10px; break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 9pt; }
+  th { text-align: left; background: var(--plum); color: #fff; padding: 5px 7px; font-weight: 600; }
+  td { padding: 3.5px 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr { break-inside: avoid; }
+  tbody tr:nth-child(even) td { background: var(--soft); }
+  td:first-child { font-weight: 600; width: 28%; }
+  td:nth-child(2) { width: 34%; }
+  .section { break-before: page; }
+  .note { background: #fff6e8; border-left: 4px solid var(--gold); padding: 7px 10px; margin: 8px 0 12px; border-radius: 0 6px 6px 0; break-inside: avoid; }
+  ol, ul { margin: 2px 0 9px 18px; padding: 0; }
+  li { margin: 2px 0; }
+  .lead { font-size: 10.5pt; color: var(--muted); }
+
+  /* cover */
+  .cover { height: 262mm; display: flex; flex-direction: column; justify-content: space-between;
+           background: linear-gradient(170deg, #2a1838 0%, #6b3156 45%, #e08a5a 82%, #f6c88f 100%); color: #fff; padding: 22mm 18mm; border-radius: 8px; }
+  .cover .kicker { letter-spacing: 3px; font-size: 10pt; color: var(--amber); }
+  .cover h1 { color: #fff; font-size: 38pt; margin: 6px 0 4px; letter-spacing: 1px; }
+  .cover .sub { font-size: 15pt; color: #fde8cf; }
+  .cover .facts { font-size: 10pt; line-height: 1.7; color: #fff; background: rgba(30,15,35,.35); padding: 12px 14px; border-radius: 8px; }
+  .cover .facts b { color: var(--amber); display: inline-block; width: 36mm; }
+  .toc { margin-top: 14px; columns: 2; font-size: 10pt; }
+  .toc div { margin: 2px 0; }
+  .map { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; }
+  .box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; break-inside: avoid; }
+  .box b { color: var(--plum); }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ COVER -->
+<div class="cover">
+  <div>
+    <div class="kicker">TECHNICAL GUIDE</div>
+    <h1>GHURI – Rooftop Run</h1>
+    <div class="sub">Where everything lives, and what to edit to change it.<br>The Unity game and the three.js playable ad.</div>
+  </div>
+  <div class="facts">
+    <div><b>Game</b> Unity 6 (6000.3.28f1), URP, WebGL and Windows</div>
+    <div><b>Playable ad</b> three.js, one HTML file per ad network (about 1.4 MB)</div>
+    <div><b>Source</b> github.com/zahineGit/ghuri-rooftop-run-unity</div>
+    <div><b>Live game</b> zahinegit.github.io/ghuri-rooftop-run</div>
+    <div><b>Live ad</b> zahinegit.github.io/ghuri-rooftop-run/playable</div>
+    <div><b>itch.io</b> zahine.itch.io/ghuri-rooftop-run</div>
+  </div>
+  <div class="toc">
+    <div>1. Repository map</div>
+    <div>2. How the game runs</div>
+    <div>3. Game: where to change what</div>
+    <div>4. Gameplay feel and difficulty</div>
+    <div>5. Track, rooftops and props</div>
+    <div>6. Look: lighting, fog, skyline, curve</div>
+    <div>7. Character, animation, UI, sound</div>
+    <div>8. Building and publishing the game</div>
+    <div>9. Playable ad: where to change what</div>
+    <div>10. Building and shipping the ad</div>
+    <div>11. Recipes for common changes</div>
+    <div>12. Test switches and troubleshooting</div>
+  </div>
+</div>
+
+<!-- ============================================================ 1 -->
+<div class="section">
+<h2>1. Repository map</h2>
+<p class="lead">Everything is in one repository, <code>D:\ghuri</code> on this PC. Paths below are relative to it.</p>
+<table>
+  <tr><th>Folder</th><th>What it is</th><th>Notes</th></tr>
+  <tr><td><span class="path">GHURI-Rooftop-Run/</span></td><td>The Unity project.</td><td>All game code and art is in <code>Assets/_Project</code>.</td></tr>
+  <tr><td><span class="path">playable/</span></td><td>The three.js playable ad.</td><td>Separate code, reuses the game's art.</td></tr>
+  <tr><td><span class="path">tools/</span></td><td>Art-prep scripts (PowerShell + C#).</td><td>Turn generated art into game textures and skylines.</td></tr>
+  <tr><td><span class="path">art/</span></td><td>Raw source art: Gemini concepts, Tripo and Mixamo downloads.</td><td>Not in the public repo.</td></tr>
+  <tr><td><span class="path">builds/</span></td><td>Build output: <code>web</code>, <code>web-dev</code>, <code>windows</code>, <code>windows-release</code>, and the itch.io zip.</td><td>Not in the repo.</td></tr>
+  <tr><td><span class="path">docs/</span></td><td>README images, <code>MIXAMO_SETUP.md</code>, this guide.</td></tr>
+  <tr><td><span class="path">ghuri-rooftop-run-site/</span></td><td>A separate clone of the GitHub Pages site repo.</td><td>The live game and the live ad.</td></tr>
+</table>
+
+<h3>Inside the Unity project (<code>Assets/_Project</code>)</h3>
+<div class="map">
+  <div class="box"><b>Scripts/Core</b> – boot, game states, asset list, adaptive quality</div>
+  <div class="box"><b>Scripts/Player</b> – movement, parkour, collisions, the kid's animation</div>
+  <div class="box"><b>Scripts/World</b> – track, rooftops, props, skyline, sky, birds, day cycle</div>
+  <div class="box"><b>Scripts/Fx</b> – camera, particles and trails, post-processing</div>
+  <div class="box"><b>Scripts/UI</b> – title, HUD, pause, game over, all text</div>
+  <div class="box"><b>Scripts/Audio</b> – synthesised music and sound effects</div>
+  <div class="box"><b>Scripts/Input</b> – swipes, keys, mouse drags</div>
+  <div class="box"><b>Scripts/Config</b> + <b>Config/</b> – tuning assets (movement, difficulty)</div>
+  <div class="box"><b>Shaders/</b> – all custom shaders and the curved-world bend</div>
+  <div class="box"><b>Editor/</b> – one-click setup, builds, art import, test tools</div>
+  <div class="box"><b>Art/Kid, Art/Props, Art/Textures</b> – models and textures</div>
+  <div class="box"><b>Scenes/Main.unity</b> – almost empty; everything is built in code</div>
+</div>
+
+<div class="note"><b>Important:</b> the scene is built in code. Materials, the scene and the asset list are made by <b>GHURI → Setup Project</b>. If you change materials, art import settings or the kid's animator by hand, Setup Project will overwrite it. Change the code in <code>Editor/GhuriArt.cs</code> or <code>Editor/GhuriSetup.cs</code> instead, then run Setup Project again.</div>
+</div>
+
+<!-- ============================================================ 2 -->
+<div class="section">
+<h2>2. How the game runs</h2>
+<p><b>One MonoBehaviour.</b> <code>Core/GameBootstrap.cs</code> is the only script in the scene. In <code>Awake</code> it builds every system, then a single <code>Update</code> ticks them in a fixed order. It also runs the game states: Title, Run, Pause, Crashing and GameOver.</p>
+<p><b>No physics engine.</b> The track is lanes and boxes, so <code>PlayerController</code> uses simple overlap tests. That makes collisions exact and cheap.</p>
+<p><b>Pooled track.</b> <code>TrackGenerator</code> lays rooftops 150 m ahead and returns anything 25 m behind to <code>PoolService</code>. Pools are filled at boot, so a normal run doesn't create or destroy objects.</p>
+<p><b>Floating origin.</b> Every 200 m, everything is shifted back towards zero so float precision never drifts on long runs. Search for <code>Shift(</code> to see every system that takes part.</p>
+<p><b>Shader globals, not lights.</b> The day cycle, fog, sky and curve are global shader values (<code>_GH_*</code>) set once a frame. There's one real directional light for shadows.</p>
+<p><b>Adaptive quality.</b> <code>Core/PerfGovernor.cs</code> watches frame times and drops MSAA, then shadows, then render scale (down to 55%) when a device misses 60 FPS. It raises them again when there's headroom. "Auto" is the default quality setting.</p>
+
+<h3>Order of a frame</h3>
+<pre>Input  →  Player (moves, parkour, collisions)  →  Track (spawn ahead, recycle behind)
+       →  Camera  →  Environment (sky, skyline, curve)  →  Day cycle  →  Birds  →  FX  →  HUD</pre>
+
+<h3>Where the data lives</h3>
+<table>
+  <tr><th>Data</th><th>File</th><th>How to change it</th></tr>
+  <tr><td>Movement feel</td><td><code>Config/RunnerConfig.asset</code></td><td>Inspector. Script: <code>Scripts/Config/RunnerConfig.cs</code></td></tr>
+  <tr><td>Difficulty curve</td><td><code>Config/DifficultyProfile.asset</code></td><td>Inspector. Script: <code>Scripts/Config/DifficultyProfile.cs</code></td></tr>
+  <tr><td>Asset references</td><td><code>Config/GameAssets.asset</code></td><td>Filled by Setup Project; don't edit by hand</td></tr>
+  <tr><td>Best score, settings</td><td>PlayerPrefs (browser IndexedDB on WebGL)</td><td><code>Scripts/Services/SaveService.cs</code></td></tr>
+</table>
+</div>
+
+<!-- ============================================================ 3 -->
+<div class="section">
+<h2>3. Game: where to change what</h2>
+<p class="lead">The quick index. Sections 4 to 7 give the details.</p>
+<table>
+  <tr><th>To change…</th><th>Open</th><th>What to edit</th></tr>
+  <tr><td>Jump height, airtime, slide length, lane speed</td><td><code>Config/RunnerConfig.asset</code></td><td>Inspector values (section 4)</td></tr>
+  <tr><td>Run speed, how fast it gets harder</td><td><code>Config/DifficultyProfile.asset</code></td><td>Speed, tiers, gaps, breathers</td></tr>
+  <tr><td>Parkour: vault, climb, wall run, stride</td><td><code>Scripts/Player/PlayerController.cs</code></td><td>Constants at lines 43–74</td></tr>
+  <tr><td>Obstacle layouts</td><td><code>Scripts/World/ChunkLibrary.cs</code></td><td>Text grids, one per 20 m chunk</td></tr>
+  <tr><td>Rooftop looks, districts, prop clusters</td><td><code>Scripts/World/TrackGenerator.cs</code></td><td>Variant table (~line 157), clusters (~line 806)</td></tr>
+  <tr><td>Rooftop walls, floors, railings</td><td><code>Scripts/World/Kit.cs</code></td><td>Modular pieces built in code</td></tr>
+  <tr><td>Moss, dirt and stains on floors</td><td><code>Scripts/World/GrimeMesh.cs</code></td><td>Amount and placement of grime quads</td></tr>
+  <tr><td>Sky, fog and light colours over the run</td><td><code>Scripts/World/DayCycle.cs</code></td><td>Dusk, sunset and night keys</td></tr>
+  <tr><td>Curved road strength</td><td><code>Scripts/World/Environment.cs</code></td><td><code>BendDown</code>, <code>BendSide</code>, <code>BendStart</code> (lines 43–45)</td></tr>
+  <tr><td>Skyline paintings and scroll</td><td><code>Environment.cs</code> + <code>Shaders/GhuriBackdrop.shader</code></td><td>Pan, swap speed; <code>SUN_V</code> for sun height</td></tr>
+  <tr><td>Birds</td><td><code>Scripts/World/SkyBirds.cs</code></td><td>Flock size, loops, flap and glide</td></tr>
+  <tr><td>Camera</td><td><code>Scripts/Fx/CameraRig.cs</code></td><td>Height, distance, FOV, lean, shake</td></tr>
+  <tr><td>Bloom, colour grade, vignette</td><td><code>Scripts/Fx/PostFx.cs</code></td><td>Volume settings</td></tr>
+  <tr><td>Dust, sparkles, Kite Wind ribbons</td><td><code>Scripts/Fx/FxService.cs</code></td><td>Particle counts, colours, sizes</td></tr>
+  <tr><td>Any on-screen text</td><td><code>Scripts/UI/Strings.cs</code></td><td>One table, English and Bangla</td></tr>
+  <tr><td>Screens and HUD layout</td><td><code>Scripts/UI/UIService.cs</code></td><td>uGUI built in code</td></tr>
+  <tr><td>HUD icons</td><td><code>Scripts/UI/HudArt.cs</code></td><td>Painted in code at startup</td></tr>
+  <tr><td>Music and sound effects</td><td><code>Scripts/Audio/SynthClips.cs</code></td><td>All sound is synthesised; no audio files</td></tr>
+  <tr><td>Controls</td><td><code>Scripts/Input/InputRouter.cs</code></td><td>Keys, swipe distance, command buffer</td></tr>
+  <tr><td>Quality steps</td><td><code>Scripts/Core/PerfGovernor.cs</code></td><td>Frame-time limits, <code>MinScale</code></td></tr>
+  <tr><td>Materials, texture settings, the kid's animator</td><td><code>Editor/GhuriArt.cs</code></td><td>Then run <b>GHURI → Setup Project</b></td></tr>
+  <tr><td>Render and player settings, build paths</td><td><code>Editor/GhuriSetup.cs</code></td><td>Then run Setup Project</td></tr>
+</table>
+</div>
+
+<!-- ============================================================ 4 -->
+<div class="section">
+<h2>4. Gameplay feel and difficulty</h2>
+<h3>RunnerConfig (movement feel)</h3>
+<p>Select <code>Assets/_Project/Config/RunnerConfig.asset</code> and edit it in the Inspector. Gravity and jump speed are worked out from height and airtime, so you tune the jump in terms you can feel.</p>
+<table>
+  <tr><th>Field</th><th>Default</th><th>Effect</th></tr>
+  <tr><td>laneWidth / laneChangeTime</td><td>2.2 m / 0.18 s</td><td>Lane spacing and how quickly a lane change finishes. The kit and chunks assume 2.2 m.</td></tr>
+  <tr><td>jumpHeight / jumpTime</td><td>1.4 m / 0.6 s</td><td>Peak height and total airtime of a jump.</td></tr>
+  <tr><td>coyoteTime / inputBuffer</td><td>0.1 s / 0.15 s</td><td>Late jumps after leaving a roof, and early presses before landing, still count.</td></tr>
+  <tr><td>fastFallSpeed</td><td>20</td><td>Downward speed when you swipe down in the air.</td></tr>
+  <tr><td>slideTime</td><td>0.7 s</td><td>How long a slide lasts.</td></tr>
+  <tr><td>kiteWindDuration / glideHeight</td><td>6 s / 3.2 m</td><td>The Kite Wind power-up.</td></tr>
+  <tr><td>standHeight, slideHeight, bodyHalfWidth, bodyHalfDepth</td><td>1.55, 0.75, 0.32, 0.25</td><td>The kid's hit box.</td></tr>
+  <tr><td>tokenValue / nearMissBonus</td><td>10 / 50</td><td>Score per kite and per near miss.</td></tr>
+</table>
+
+<h3>DifficultyProfile (how the run ramps up)</h3>
+<table>
+  <tr><th>Field</th><th>Default</th><th>Effect</th></tr>
+  <tr><td>startSpeed / maxSpeed / speedRampDistance</td><td>9 / 22 m/s / 1500 m</td><td>Speed rises fast early, then flattens towards the max.</td></tr>
+  <tr><td>tutorialDistance</td><td>280 m</td><td>The fixed, gentle opening (the first ~30 s).</td></tr>
+  <tr><td>tier2Distance / tier3Distance</td><td>750 / 1700 m</td><td>Where medium and hard chunks start appearing.</td></tr>
+  <tr><td>gapFractionStart / End, gapRampDistance, minGap</td><td>0.32 → 0.6, 2500 m, 1.6 m</td><td>Gap width between roofs, as a share of the current jump distance.</td></tr>
+  <tr><td>gapChanceStart / End, plankChance</td><td>0.25 → 0.55, 0.18</td><td>How often roofs are split by a gap, and how often a plank bridges it.</td></tr>
+  <tr><td>breatherChanceStart / End</td><td>0.3 → 0.08</td><td>Chance of an obstacle-free chunk.</td></tr>
+  <tr><td>kiteWindFirstDistance / kiteWindChance</td><td>380 m / 0.12</td><td>When the Kite Wind power-up first appears and how often.</td></tr>
+  <tr><td>sunsetDistance / nightDistance</td><td>900 / 2000 m</td><td>Where the day cycle reaches sunset and night.</td></tr>
+</table>
+
+<h3>Parkour (PlayerController.cs, lines 43–74)</h3>
+<table>
+  <tr><th>Constant</th><th>Default</th><th>Effect</th></tr>
+  <tr><td>ClimbReach</td><td>1.9 m</td><td>Highest ledge (above the feet) the kid can pull up onto from a jump.</td></tr>
+  <tr><td>StepClimb / StepUp</td><td>0.9 / 0.6 m</td><td>Ledges this low are climbed without a jump, or simply stepped onto.</td></tr>
+  <tr><td>StrideTime / StrideHop</td><td>0.24 s / 3.4</td><td>Small gaps are strided over without a jump.</td></tr>
+  <tr><td>LedgeGrace</td><td>0.14 s</td><td>A jump this late after reaching a ledge still climbs it.</td></tr>
+  <tr><td>VaultLook / VaultTakeoff</td><td>0.6 / 0.2 s</td><td>How early a jump before a low wall turns into a vault.</td></tr>
+  <tr><td>WallRunHeight / WallRunArc / WallKick</td><td>0.5 m / 0.3 m / 4.2</td><td>Height along the wall, the rise in the middle, and the kick off the end.</td></tr>
+  <tr><td>WallRunTilt / WallFootGap</td><td>32° / 0.04 m</td><td>Lean away from the wall, and how close the near foot stays to the wall face.</td></tr>
+</table>
+<div class="note">After tuning, play the first 30 seconds. The opening is meant to be easy for a first-time player, and the <code>-ghnovice</code> test switch (section 12) checks how far a run with no input gets.</div>
+</div>
+
+<!-- ============================================================ 5 -->
+<div class="section">
+<h2>5. Track, rooftops and props</h2>
+<h3>Obstacle layouts: ChunkLibrary.cs</h3>
+<p>Each chunk is 20 m long: 10 rows of 2 m. Each row is 3 characters, one per lane (left, middle, right). Row 0 is where the player arrives.</p>
+<table>
+  <tr><th>Character</th><th>Meaning</th><th>Answer</th></tr>
+  <tr><td><code>.</code></td><td>Empty</td></tr>
+  <tr><td><code>o</code> / <code>^</code></td><td>Kite token / high token on an arc</td><td>Run through / jump or glide</td></tr>
+  <tr><td><code>T</code></td><td>Water tank</td><td>Change lane</td></tr>
+  <tr><td><code>P</code> / <code>p</code></td><td>Brick parapet / parapet with a token arc over it</td><td>Jump or vault</td></tr>
+  <tr><td><code>D</code> / <code>d</code></td><td>Satellite dish / dish with a token arc</td><td>Change lane or jump</td></tr>
+  <tr><td><code>L</code></td><td>Laundry line (whole row)</td><td>Slide</td></tr>
+  <tr><td><code>K</code></td><td>Kite Wind power-up</td><td>Pick up</td></tr>
+  <tr><td><code>B</code></td><td>Pigeons on the rim (looks only)</td></tr>
+</table>
+<p>Chunks are grouped by tier: <code>Tutorial</code> (played in order at the start), then tiers 1 to 3, picked by distance. <b>Design rules:</b> rows 0 and 9 stay free of obstacles so landings and take-offs are safe, and every obstacle row must leave an open lane or a jump or slide answer.</p>
+<pre>new Chunk("first-parapet", 0, "jump",
+    "...", ".o.", "...", "...", "...", "ppp", "...", "...", "...", "..."),</pre>
+<p>To add a new obstacle character, add a <code>case</code> for it in <code>TrackGenerator.cs</code> (around line 673), where every character is turned into an object.</p>
+
+<h3>Rooftop looks and districts: TrackGenerator.cs</h3>
+<ul>
+  <li><b>12 rooftop looks</b>, four per district (residential, old town, market), are in the variant table around line 157. Each mixes floor material, wall paint, pillars, terrace side, hut and tank.</li>
+  <li><b>Districts</b> change every 8 to 14 roofs (line ~603). 15% of picks come from another district so changes feel gradual, and the last three looks are never repeated.</li>
+  <li><b>Prop clusters</b> along the sides (water corner, storage, sitting, utility, garden) are in <code>PlaceCluster</code> (~line 806). A cluster is skipped if its model is missing.</li>
+  <li><b>Spawn range:</b> <code>ViewAhead = 150</code> m and <code>KeepBehind = 25</code> m (lines 77–78).</li>
+</ul>
+
+<h3>The modular kit: Kit.cs</h3>
+<p>Floors, parapets, walls, railings, pillars, huts and facades are built in code. UVs are in metres, so textures tile evenly, and pieces snap to the 20 m chunk and 2.2 m lane grid. Corner darkness (wall feet, floor edges) is baked into <code>uv2.y</code>, which the shader reads.</p>
+
+<h3>Props: PropFactory.cs</h3>
+<p>Turns an imported Tripo model into a prop: one material, its base centred on the pivot, scaled to a height in metres, with a soft blob shadow. It only runs while the pools fill at boot. The list of props imported is in <code>Editor/GhuriArt.cs</code> (line 39).</p>
+</div>
+
+<!-- ============================================================ 6 -->
+<div class="section">
+<h2>6. Look: lighting, fog, skyline and the curve</h2>
+<h3>Shaders (Assets/_Project/Shaders)</h3>
+<table>
+  <tr><th>Shader</th><th>Used for</th><th>Key settings</th></tr>
+  <tr><td>GhuriLit</td><td>Kid, props, rooftop kit</td><td>Texture, normal map, wrap lighting, warm rim, fog. <code>_Tint</code>, <code>_HueShift</code>, <code>_Sat</code>, <code>_Rim</code>, <code>_Sway</code></td></tr>
+  <tr><td>GhuriDecal</td><td>Graffiti and floor grime</td><td>Blended over the surface, lit and fogged</td></tr>
+  <tr><td>GhuriWorld</td><td>Low-poly models built in code</td><td>Vertex colours; vertex alpha marks windows that glow at night</td></tr>
+  <tr><td>GhuriBackdrop</td><td>The painted skyline</td><td><code>SUN_V</code> (sun height), <code>LOOP_START</code>, <code>SWAP_SOFT</code></td></tr>
+  <tr><td>GhuriSky</td><td>Sky dome</td><td>Horizon-to-top gradient and sun glow</td></tr>
+  <tr><td>GhuriSilhouette</td><td>Distant building layers</td><td>Fog tint by depth, night windows</td></tr>
+  <tr><td>GhuriFx</td><td>Particles and trails</td><td><code>_Soft</code>, <code>_Ribbon</code>, additive or blended</td></tr>
+  <tr><td>GhuriBend.hlsl</td><td>Included by every world shader</td><td>The curved-world function</td></tr>
+  <tr><td>GhuriWebNoop</td><td>Web builds only</td><td>Stands in for three URP shaders WebGL can't compile</td></tr>
+</table>
+
+<h3>Day cycle and fog: DayCycle.cs</h3>
+<p>Three colour sets blend by distance run: <b>dusk</b> → <b>sunset</b> (900 m) → <b>night</b> (2000 m). Each sets sky top and horizon, <b>fog colour</b>, sunlight, ambient light, the sun, silhouettes and the skyline tint, plus <code>fogStart</code>/<code>fogEnd</code>. The dusk fog is amber <code>#C98654</code>, taken from the painting's horizon.</p>
+<div class="note">The colour grade adds contrast after everything is drawn. A pale fog colour will look nearly white on screen, so pick fog colours a little darker and more saturated than you want them to look.</div>
+
+<h3>The curved road: Environment.cs, lines 43–51</h3>
+<table>
+  <tr><th>Constant</th><th>Default</th><th>Effect</th></tr>
+  <tr><td>BendDown</td><td>-0.0004</td><td>Dip: about 4 m lower at 100 m ahead</td></tr>
+  <tr><td>BendSide</td><td>0.0021</td><td>Sideways curve: about 21 m at 100 m ahead at full swing</td></tr>
+  <tr><td>BendStart</td><td>4 m</td><td>Distance ahead of the camera that stays perfectly straight</td></tr>
+  <tr><td>BendScale</td><td>1</td><td>0 turns the curve off</td></tr>
+</table>
+<p>The bend is visual only. Gameplay, collisions and lanes stay straight. Every vertex moves sideways and down by the square of its distance ahead, which is why long faces must be split into shorter pieces (the ad had this bug, section 9).</p>
+
+<h3>Skyline: Environment.cs + GhuriBackdrop.shader</h3>
+<ul>
+  <li>Two half-arcs travel with the camera, one from the middle out to the left and one out to the right. The painting runs on across both, so there's no join.</li>
+  <li>The skyline only slides when the road turns (<code>TurnPan</code>, <code>RoadPan</code>), so it reads as very far away.</li>
+  <li>Each district has a painting: <code>skyline_backdrop.jpg</code> (residential), <code>skyline_oldtown.jpg</code>, <code>skyline_market.jpg</code> in <code>Art/Textures</code>. A new district's skyline slides in from the edges (<code>SwapClosePerMetre</code>).</li>
+  <li>The sun is drawn at <code>SUN_V = 0.865</code>, above the tallest landmark in all three paintings. Lower it and it will cover towers.</li>
+</ul>
+
+<h3>Post-processing: PostFx.cs</h3>
+<p>One shadow-casting sun, plus a global volume: bloom (only the brightest things, such as the sun, kites and effects), a warm colour grade and a soft vignette.</p>
+</div>
+
+<!-- ============================================================ 7 -->
+<div class="section">
+<h2>7. Character, animation, UI and sound</h2>
+<h3>The kid</h3>
+<ul>
+  <li><b>Model:</b> <code>Art/Kid/ghuri-kid.fbx</code> (Tripo, rigged in Mixamo) with <code>kid_basecolor.png</code>.</li>
+  <li><b>Animations:</b> <code>Art/Kid/kid@&lt;name&gt;.fbx</code>: idle, run, jump, fall, slide, stumble, crash, land-roll, vault, climb, wallrun.</li>
+  <li><b>Animator:</b> built by <code>Editor/GhuriArt.cs</code> from the clip table at lines 22–32 (file name, state name, loop, root motion). Don't edit the controller by hand.</li>
+  <li><b>Playback:</b> <code>Player/KidRig.cs</code> cross-fades to the state <code>PlayerController</code> chooses. Gameplay never waits for an animation.</li>
+</ul>
+<div class="note"><b>Mixamo files aren't in the public repo</b> (Mixamo's terms). <code>docs/MIXAMO_SETUP.md</code> explains how to download them and where to put them. Without them, the game runs with the props and world but no kid.</div>
+
+<h3>Adding a new animation</h3>
+<ol>
+  <li>Download it from Mixamo for the GHURI kid ("Without Skin", 30 FPS) and save it as <code>Art/Kid/kid@&lt;name&gt;.fbx</code>.</li>
+  <li>Add a row to the clip table in <code>Editor/GhuriArt.cs</code>.</li>
+  <li>Run <b>GHURI → Setup Project</b>.</li>
+  <li>Play it from <code>KidRig</code> where <code>PlayerController</code> enters the move.</li>
+</ol>
+
+<h3>UI</h3>
+<table>
+  <tr><th>Part</th><th>File</th><th>Notes</th></tr>
+  <tr><td>Text</td><td><code>UI/Strings.cs</code></td><td>Key, English, Bangla. Only English is shown, because Unity's built-in Text can't shape Bangla.</td></tr>
+  <tr><td>Screens</td><td><code>UI/UIService.cs</code></td><td>Title, HUD, how-to-play card, pause, game over</td></tr>
+  <tr><td>Building blocks</td><td><code>UI/UIFactory.cs</code></td><td>Rounded panels, buttons, labels</td></tr>
+  <tr><td>Icons</td><td><code>UI/HudArt.cs</code></td><td>Painted in code, sharp at any size</td></tr>
+  <tr><td>Numbers</td><td><code>UI/DigitDisplay.cs</code></td><td>Cached digits, so the score creates no garbage</td></tr>
+  <tr><td>Logo</td><td><code>Art/logo.png</code></td><td>An image, because of the Bangla text</td></tr>
+</table>
+<p>The how-to-play card switches between swipe and keyboard instructions based on the last input used (<code>InputRouter</code>), so tablets and touch laptops get the right one.</p>
+
+<h3>Sound</h3>
+<p>All sound is generated at boot in <code>Audio/SynthClips.cs</code>, so there are no audio files to download or license. The music is an original loop: a plucked-string melody over a drone and hand drums. <code>Audio/AudioService.cs</code> plays it, and waits for the first tap or key, because browsers block sound until then.</p>
+</div>
+
+<!-- ============================================================ 8 -->
+<div class="section">
+<h2>8. Building and publishing the game</h2>
+<h3>From the Unity editor (GHURI menu)</h3>
+<table>
+  <tr><th>Menu item</th><th>What it does</th><th>Output</th></tr>
+  <tr><td>Setup Project</td><td>Materials, config assets, the Main scene, render and player settings</td><td>–</td></tr>
+  <tr><td>Build Web (release)</td><td>The WebGL build you publish</td><td><code>builds/web</code></td></tr>
+  <tr><td>Build Web (development)</td><td>WebGL with an FPS counter</td><td><code>builds/web-dev</code></td></tr>
+  <tr><td>Build Windows (test)</td><td>Development .exe with test switches</td><td><code>builds/windows</code></td></tr>
+</table>
+<p>After cloning the repo, open the project, add the Mixamo files, then run <b>Setup Project</b> once.</p>
+
+<h3>From the command line (Unity closed)</h3>
+<pre>"C:\Program Files\Unity\Hub\Editor\6000.3.28f1\Editor\Unity.exe" -batchmode -nographics ^
+  -projectPath D:\ghuri\GHURI-Rooftop-Run ^
+  -executeMethod Ghuri.EditorTools.GhuriSetup.SetupAndBuildWeb -quit -logFile build.log</pre>
+<p>Other methods: <code>SetupAndBuildWindows</code>, <code>SetupAndBuildWindowsRelease</code>, <code>SetupOnly</code>. A project can only be open in one Unity at a time, so close the editor first.</p>
+
+<h3>Publishing to GitHub Pages</h3>
+<ol>
+  <li>Build Web (release).</li>
+  <li>In <code>ghuri-rooftop-run-site</code>, delete the old <code>Build/</code> folder and copy in <code>index.html</code> and <code>Build/</code> from <code>builds/web</code>. Leave <code>playable/</code> and <code>README.md</code> alone.</li>
+  <li>Commit in GitHub Desktop, then <b>Push origin</b>. Pages updates in about a minute.</li>
+  <li>Open the site with a hard refresh, start a run and check the console for errors.</li>
+</ol>
+
+<h3>Publishing to itch.io</h3>
+<ol>
+  <li>Zip the contents of <code>builds/web</code> so <code>index.html</code> sits at the top of the zip (not inside a folder).</li>
+  <li>On itch.io: Kind of project <b>HTML</b>, upload the zip, tick <b>This file will be played in the browser</b>.</li>
+  <li>Viewport about 960 × 600, Fullscreen button on, Mobile friendly on.</li>
+</ol>
+
+<h3>Web build notes</h3>
+<ul>
+  <li><code>Editor/WebShaderSwap.cs</code> swaps three URP debug shaders for <code>GhuriWebNoop</code> during Web builds, so the browser console stays clean.</li>
+  <li>The <code>INVALID_ENUM</code> warnings in the browser console are normal for Unity WebGL.</li>
+</ul>
+</div>
+
+<!-- ============================================================ 9 -->
+<div class="section">
+<h2>9. Playable ad: where to change what</h2>
+<p class="lead">A scripted ~25-second run, written in three.js. It uses the game's own models, animations and textures, and matches its lighting, fog, curved road, camera and HUD. Four tutorial moments pause the run until the player swipes. Then it plays for real, and the end card sends the player to the store.</p>
+
+<h3>Files (playable/)</h3>
+<table>
+  <tr><th>File</th><th>What it holds</th><th>Edit it to change…</th></tr>
+  <tr><td><code>src/main.js</code></td><td>The whole ad: track, kid, input, moves, camera, frame loop</td><td>Almost anything about the run</td></tr>
+  <tr><td><code>src/shaders.js</code></td><td>Lit, decal, sky, skyline and blob shaders, plus the colour grade</td><td>Lighting, fog, colours, the bend</td></tr>
+  <tr><td><code>src/kit.js</code></td><td>Builds the rooftops (floors, walls, railings, facades)</td><td>Rooftop shapes</td></tr>
+  <tr><td><code>src/index.html</code></td><td>HUD, hints, hand pointer, end card, buttons, CSS</td><td>Text, layout, end card</td></tr>
+  <tr><td><code>src/ad.js</code></td><td>The bridge to each ad network</td><td>Install button, ready and pause events</td></tr>
+  <tr><td><code>src/sound.js</code></td><td>Synthesised sounds</td><td>Sound effects</td></tr>
+  <tr><td><code>src/inflate.js</code></td><td>Small decoder that unpacks the compressed code</td><td>Nothing, normally</td></tr>
+  <tr><td><code>ad.config.json</code></td><td>Store links: web, iOS, Android</td><td>Where PLAY NOW goes</td></tr>
+  <tr><td><code>build.mjs</code></td><td>Packs everything into one HTML per network</td><td>Networks, size limits</td></tr>
+  <tr><td><code>tools/prep-models.mjs</code>, <code>prep-tex.mjs</code></td><td>Convert the Unity art into small glTF and WebP</td><td>Model detail, texture size</td></tr>
+  <tr><td><code>assets/</code></td><td>The converted models and textures</td><td>Made by the tools, don't edit</td></tr>
+</table>
+
+<h3>Inside main.js</h3>
+<table>
+  <tr><th>To change…</th><th>Where</th><th>Notes</th></tr>
+  <tr><td>Lane width, jump, slide</td><td><code>LANE</code>, <code>JUMP_H</code>, <code>JUMP_T</code>, <code>SLIDE_T</code> (line ~40)</td><td>Copied from the game's RunnerConfig</td></tr>
+  <tr><td>Run length and speed</td><td><code>START_Z</code>, <code>FINISH_Z = 262</code>, <code>speedAt()</code></td><td>9 m/s rising to 12 m/s</td></tr>
+  <tr><td>Rooftops</td><td><code>ROOFS</code> (line ~47)</td><td>z range, floor, wall types, hue</td></tr>
+  <tr><td>Gaps and planks</td><td><code>PLANKS</code> and the gaps between <code>ROOFS</code></td></tr>
+  <tr><td>Obstacles</td><td><code>OBSTACLES</code> (line ~57)</td><td><code>block</code> (dodge), <code>low</code> (vault), <code>cloth</code> (slide)</td></tr>
+  <tr><td>Tutorial moments</td><td><code>TUTORIAL</code> (line ~70)</td><td>Where the run pauses, the move it needs, the hint text</td></tr>
+  <tr><td>Pop-up words</td><td><code>CALLOUTS</code> (line ~76)</td><td>"NICE!", "JUMP!", "AWESOME!"</td></tr>
+  <tr><td>Kite positions</td><td><code>kiteRows()</code> (line ~78)</td></tr>
+  <tr><td>Resolution and quality</td><td><code>quality</code> (line ~99)</td><td>Starts at up to 1.75×, steps down if FPS drops</td></tr>
+  <tr><td>Camera</td><td><code>updateCamera()</code> (line ~616)</td></tr>
+  <tr><td>Curve strength</td><td><code>updateWorld()</code>, <code>G.uBend</code> (line ~654)</td><td>Same idea as the game's BendSide and BendDown</td></tr>
+  <tr><td>Score</td><td><code>score()</code></td><td>Metres plus 10 per kite</td></tr>
+  <tr><td>End card</td><td><code>showEnd()</code> + <code>index.html</code></td><td>"YOU'RE A NATURAL!" / "SO CLOSE!", PLAY NOW, Try again</td></tr>
+</table>
+<div class="note"><b>Coordinates:</b> game z is metres run forward. three.js uses negative z, so the code converts with <code>gz(z) = -z</code>. <b>Long faces:</b> <code>kit.js</code> splits any face longer than 3 m into strips, because the curve bends each vertex. A single 100 m face would shift the near part of the roof sideways. Keep this rule if you add new geometry.</div>
+</div>
+
+<!-- ============================================================ 10 -->
+<div class="section">
+<h2>10. Building and shipping the ad</h2>
+<h3>Commands (in playable/)</h3>
+<p>Node.js is portable on this PC, in <code>tools/node</code>. In PowerShell, add it to the path first:</p>
+<pre>$env:Path = "D:\ghuri\tools\node;$env:Path"
+cd D:\ghuri\playable
+
+npm run preview      # builds dist/ghuri-playable-preview.html and serves it at http://127.0.0.1:8090
+npm run build        # builds every network into dist/
+npm run models       # re-converts the kid, animations and props from the Unity project
+npm run textures     # re-shrinks the textures from the Unity project</pre>
+
+<h3>Output (playable/dist)</h3>
+<table>
+  <tr><th>File</th><th>For</th><th>Size limit checked</th></tr>
+  <tr><td>ghuri-playable-mraid.html</td><td>AppLovin, Unity Ads, ironSource, Liftoff, Moloco, Chartboost and other MRAID networks</td><td>5 MB</td></tr>
+  <tr><td>ghuri-playable-google.zip</td><td>Google Ads (ExitApi)</td><td>5 MB</td></tr>
+  <tr><td>ghuri-playable-meta.html</td><td>Meta Audience Network (FbPlayableAd)</td><td>2 MB</td></tr>
+  <tr><td>ghuri-playable-mintegral.html</td><td>Mintegral (gameReady, install, gameEnd)</td><td>5 MB</td></tr>
+  <tr><td>ghuri-playable-tiktok.html</td><td>TikTok / Pangle (openAppStore)</td><td>5 MB</td></tr>
+  <tr><td>ghuri-playable-preview.html</td><td>A normal browser; this is the one on the website</td><td>–</td></tr>
+</table>
+<p>Each file is about 1.4 MB. The build prints each size and warns if one goes over its limit. The code is compressed inside the HTML and unpacked when it opens. The build checks that unpacking gives back exactly the original code.</p>
+
+<h3>Changing where PLAY NOW goes</h3>
+<p>Edit <code>ad.config.json</code>. Until the store listings exist, every button opens the itch.io page. Once they exist, fill in <code>ios</code> and <code>android</code> and rebuild. <code>ad.js</code> picks the right link for the device.</p>
+
+<h3>Adding a new ad network</h3>
+<ol>
+  <li>Add an entry to <code>NETWORKS</code> in <code>build.mjs</code>, with any script tag it needs in <code>&lt;head&gt;</code> and its size limit.</li>
+  <li>Add a <code>case</code> for it in <code>cta()</code> in <code>src/ad.js</code>, calling the network's install function. Add <code>whenReady</code> and <code>gameEnd</code> handling if the network needs them.</li>
+  <li>Run <code>npm run build</code> and test the file in the network's own preview tool.</li>
+</ol>
+
+<h3>Publishing the ad to the website</h3>
+<ol>
+  <li>Copy <code>dist/ghuri-playable-preview.html</code> to <code>ghuri-rooftop-run-site/playable/index.html</code>.</li>
+  <li>Commit and push from GitHub Desktop.</li>
+</ol>
+<div class="note"><b>Before uploading to a network:</b> run each file through that network's own preview or validator. Check TikTok's current spec in case it now needs its SDK script. The kid and its animations come from Mixamo: they may be embedded in the built ad, but the raw <code>kid.glb</code> and <code>anim-*.glb</code> are kept out of the repo.</div>
+</div>
+
+<!-- ============================================================ 11 -->
+<div class="section">
+<h2>11. Recipes for common changes</h2>
+<h3>Make the game easier or harder</h3>
+<ol>
+  <li>Lower <code>maxSpeed</code> or raise <code>speedRampDistance</code> in DifficultyProfile.</li>
+  <li>Raise <code>breatherChance*</code> for more empty chunks, or lower <code>gapChance*</code> for fewer gaps.</li>
+  <li>Edit or remove chunks in <code>ChunkLibrary.cs</code>. Keep rows 0 and 9 empty.</li>
+</ol>
+
+<h3>Add a new rooftop prop</h3>
+<ol>
+  <li>Make the model in Tripo, export FBX plus its base colour texture, and save them as <code>Art/Props/prop-&lt;name&gt;.fbx</code> and <code>prop-&lt;name&gt;_basecolor.jpg</code>.</li>
+  <li>Add the name to the prop list in <code>Editor/GhuriArt.cs</code> (line 39), and a model and material field to <code>Core/GameAssets.cs</code>.</li>
+  <li>Place it in a cluster in <code>TrackGenerator.PlaceCluster</code>, or give it a chunk character.</li>
+  <li>Run Setup Project. For the ad, add it to <code>tools/prep-models.mjs</code> and run <code>npm run models</code>.</li>
+</ol>
+
+<h3>Add or replace a district skyline</h3>
+<ol>
+  <li>Put the wide painting in <code>art/concepts</code>.</li>
+  <li>Add it to <code>tools/make-backdrop.ps1</code> and run it. It paints out the sun and birds and makes the painting loop end to end.</li>
+  <li>Keep <code>LOOP_START</code> in <code>GhuriBackdrop.shader</code> matching the script's loop start.</li>
+  <li>Add the texture to <code>GameAssets.backdrops</code> through Setup Project.</li>
+</ol>
+
+<h3>Add or remake a floor or wall texture</h3>
+<ol>
+  <li>Put the source image in <code>art/concepts</code> and add a row to <code>tools/make-textures.ps1</code> (name, source, tiling, normal strength, blur).</li>
+  <li>Run it. It writes the tiling texture and normal map into <code>Art/Textures</code>.</li>
+  <li>Create the material in <code>Editor/GhuriArt.cs</code> with <code>Surface(...)</code>, then add it to the floor or wall list.</li>
+</ol>
+
+<h3>Change the colours of the run</h3>
+<p>Edit the three keys in <code>DayCycle.cs</code>. Change fog colours together with the skyline tint, or distant roofs won't melt into the painting.</p>
+
+<h3>Change text or translate</h3>
+<p>Edit <code>Strings.cs</code> for the game and <code>src/index.html</code> plus the <code>TUTORIAL</code> and <code>CALLOUTS</code> lists for the ad.</p>
+
+<h3>Change the ad's run</h3>
+<p>Edit <code>ROOFS</code>, <code>OBSTACLES</code> and <code>TUTORIAL</code> in <code>main.js</code>. Make sure every obstacle can be passed, run <code>npm run preview</code>, and play it to the end card in both a phone-sized and a desktop-sized window.</p>
+</div>
+
+<!-- ============================================================ 12 -->
+<div class="section">
+<h2>12. Test switches and troubleshooting</h2>
+<h3>Test switches (Windows test build or Editor test)</h3>
+<p>Pass them on the command line, for example <code>GHURI.exe -ghcapture D:\shots -ghparkour</code>.</p>
+<table>
+  <tr><th>Switch</th><th>What it does</th></tr>
+  <tr><td><code>-ghcapture &lt;folder&gt;</code></td><td>Self-playing run that saves screenshots and an FPS log to the folder</td></tr>
+  <tr><td><code>-ghparkour</code></td><td>A track built to show every parkour move</td></tr>
+  <tr><td><code>-ghfilm</code></td><td>Records every frame of each move on a fixed 30 FPS clock</td></tr>
+  <tr><td><code>-ghside</code> / <code>-ghback</code></td><td>Side or rear camera, for checking poses</td></tr>
+  <tr><td><code>-ghnovice</code></td><td>A first run with no input, to see how far the safety net carries</td></tr>
+  <tr><td><code>-ghwind</code></td><td>Forces Kite Wind at 85 m</td></tr>
+  <tr><td><code>-ghtouch</code></td><td>Shows the swipe instructions on a desktop</td></tr>
+  <tr><td><code>-ghcluster N</code></td><td>Every rooftop side gets prop cluster N</td></tr>
+  <tr><td><code>-ghsky</code>, <code>-ghscroll</code>, <code>-ghskyline</code></td><td>Still camera tests of the sky and skyline</td></tr>
+  <tr><td><code>-ghbirds</code>, <code>-ghbirdlog</code></td><td>Films the birds, or logs how smoothly they move</td></tr>
+  <tr><td><code>-ghover</code></td><td>After the run, captures the pause and game-over screens</td></tr>
+</table>
+<p>In the editor, <code>Editor/GhuriEditorTest.cs</code> runs a play test unattended (<code>-ghedtest &lt;folder&gt;</code>), and <code>Editor/GhuriClipSheet.cs</code> renders each animation as a sheet of poses (<code>-ghclipdir</code>).</p>
+<p>In the ad, <code>window.__ghuri</code> exposes the state, the camera and <code>act('left'|'right'|'up'|'down'|'tap')</code> for testing from the browser console.</p>
+
+<h3>Troubleshooting</h3>
+<table>
+  <tr><th>Problem</th><th>Likely cause</th><th>Fix</th></tr>
+  <tr><td>Empty scene or pink materials</td><td>Setup Project hasn't run on this copy</td><td>GHURI → Setup Project</td></tr>
+  <tr><td>No kid, or animations missing</td><td>Mixamo files not added</td><td>Follow <code>docs/MIXAMO_SETUP.md</code></td></tr>
+  <tr><td>Your material edit disappeared</td><td>Setup Project rebuilt the materials</td><td>Make the change in <code>Editor/GhuriArt.cs</code></td></tr>
+  <tr><td>Command-line build does nothing</td><td>The project is open in the editor</td><td>Close Unity first, or use the GHURI menu</td></tr>
+  <tr><td>Site still shows the old version</td><td>Browser cache</td><td>Hard refresh; Pages takes about a minute</td></tr>
+  <tr><td>Distant haze looks white</td><td>Fog colour too pale for the grade</td><td>Darker, warmer fog in <code>DayCycle.cs</code></td></tr>
+  <tr><td>Geometry slides sideways in the distance (ad)</td><td>A long face isn't split, so the bend moves only its far corners</td><td>Build it through <code>kit.quad()</code>, which splits faces into 3 m strips</td></tr>
+  <tr><td>Ad over the size limit</td><td>Bigger textures or models</td><td>Lower sizes in <code>tools/prep-tex.mjs</code> / <code>prep-models.mjs</code></td></tr>
+</table>
+
+<h3>Not verified yet</h3>
+<ul>
+  <li>Neither the game nor the ad has been measured on a real phone. Both adapt their resolution automatically.</li>
+  <li>The ad hasn't been run through any ad network's own validator.</li>
+  <li>"No garbage during a run" is the design goal, but it hasn't been measured with Unity's Profiler.</li>
+</ul>
+</div>
+
+</body>
+</html>

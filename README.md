@@ -55,6 +55,8 @@ A "How to play" card shows these at the start of every run, in swipes on a phone
 
 ## How it works
 
+For a file-by-file map of the game and the ad, and what to edit to change each part, see the **[Technical Guide (PDF)](docs/GHURI-Technical-Guide.pdf)**.
+
 ### The endless track
 The track is built from 20 m rooftop sections. `TrackGenerator` picks each one from 12 roof types in 3 districts: residential terrazzo, old-town brick and terracotta, and a market with iron railings.
 
